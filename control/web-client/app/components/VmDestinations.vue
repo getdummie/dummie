@@ -890,7 +890,7 @@ async function removeTarget(t: TargetRecord) {
               {{ availableGroups.length ? 'Every destination group is already on this VM.' : 'No destination groups have been set up yet. An admin can add them.' }}
             </p>
             <form v-else class="space-y-4" :aria-busy="attachingGroup" @submit.prevent="attachGroup">
-              <Command class="rounded-md border border-border">
+              <Command class="h-auto rounded-md border border-border">
                 <CommandInput placeholder="Search groups…" />
                 <CommandList class="max-h-60">
                   <CommandEmpty>Nothing matches that.</CommandEmpty>
