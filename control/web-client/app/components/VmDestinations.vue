@@ -571,7 +571,7 @@ async function addResolved() {
 const groupOpen = ref(false)
 const availableGroups = ref<DestinationGroup[]>([])
 const groupsLoadError = ref<string | null>(null)
-const pickedGroup = ref<string | null>(null)
+const pickedGroups = ref<string[]>([])
 const groupTTL = ref('0')
 const attachingGroup = ref(false)
 const groupError = ref<string | null>(null)
@@ -592,14 +592,20 @@ async function loadAvailableGroups() {
 onMounted(loadAvailableGroups)
 
 function resetGroupForm() {
-  pickedGroup.value = null
+  pickedGroups.value = []
   groupTTL.value = '0'
   groupError.value = null
 }
 
+function togglePickedGroup(groupId: string) {
+  pickedGroups.value = pickedGroups.value.includes(groupId)
+    ? pickedGroups.value.filter(g => g !== groupId)
+    : [...pickedGroups.value, groupId]
+}
+
 async function attachGroup() {
-  if (!pickedGroup.value) {
-    groupError.value = 'Pick a group.'
+  if (!pickedGroups.value.length) {
+    groupError.value = 'Pick at least one group.'
     return
   }
   const problem = ttlProblem(groupTTL.value)
@@ -610,18 +616,22 @@ async function attachGroup() {
   attachingGroup.value = true
   groupError.value = null
   try {
-    const res = await authFetch(`/vms/${id.value}/groups`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ group_id: pickedGroup.value, ttl_seconds: Number(groupTTL.value) }),
-    })
-    if (!res.ok) throw new Error((await readMessage(res)) || `HTTP ${res.status}`)
+    for (const groupId of [...pickedGroups.value]) {
+      const res = await authFetch(`/vms/${id.value}/groups`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ group_id: groupId, ttl_seconds: Number(groupTTL.value) }),
+      })
+      if (!res.ok) throw new Error((await readMessage(res)) || `HTTP ${res.status}`)
+      pickedGroups.value = pickedGroups.value.filter(g => g !== groupId)
+    }
     groupOpen.value = false
     resetGroupForm()
     await loadTargets()
   }
   catch (e) {
     groupError.value = e instanceof Error ? e.message : 'Could not add the group'
+    await loadTargets()
   }
   finally {
     attachingGroup.value = false
@@ -878,7 +888,7 @@ async function removeTarget(t: TargetRecord) {
           </Button>
           <DialogContent>
             <DialogHeader>
-              <DialogTitle>Add a destination group</DialogTitle>
+              <DialogTitle>Add destination groups</DialogTitle>
               <DialogDescription>
                 Allows every destination in the group. The group is kept by an admin, and this VM
                 follows it as entries are added or removed.
@@ -900,9 +910,9 @@ async function removeTarget(t: TargetRecord) {
                       :key="g.id"
                       :value="`${g.name} ${g.entries.map(e => e.destination).join(' ')}`"
                       class="items-start gap-2"
-                      @select="pickedGroup = g.id"
+                      @select="togglePickedGroup(g.id)"
                     >
-                      <Check class="mt-0.5 size-4 shrink-0" :class="pickedGroup === g.id ? 'opacity-100' : 'opacity-0'" aria-hidden="true" />
+                      <Check class="mt-0.5 size-4 shrink-0" :class="pickedGroups.includes(g.id) ? 'opacity-100' : 'opacity-0'" aria-hidden="true" />
                       <span class="min-w-0">
                         <span class="block font-mono text-xs">{{ g.name }}</span>
                         <span v-if="g.description" class="block text-xs text-muted-foreground">{{ g.description }}</span>
@@ -938,8 +948,8 @@ async function removeTarget(t: TargetRecord) {
                 <DialogClose as-child>
                   <Button type="button" variant="outline" class="font-mono text-xs">Cancel</Button>
                 </DialogClose>
-                <Button type="submit" class="font-mono text-xs" :disabled="attachingGroup || !pickedGroup">
-                  {{ attachingGroup ? 'Adding…' : 'Add group' }}
+                <Button type="submit" class="font-mono text-xs" :disabled="attachingGroup || !pickedGroups.length">
+                  {{ attachingGroup ? 'Adding…' : pickedGroups.length > 1 ? `Add ${pickedGroups.length} groups` : 'Add group' }}
                 </Button>
               </DialogFooter>
             </form>
