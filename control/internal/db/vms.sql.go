@@ -1075,6 +1075,49 @@ func (q *Queries) SumActiveVMUsageByOwner(ctx context.Context, createdBy pgtype.
 	return i, err
 }
 
+const sumActiveVMUsageByOwners = `-- name: SumActiveVMUsageByOwners :many
+SELECT created_by,
+       COALESCE(SUM(cpus), 0)::int AS cpus,
+       COALESCE(SUM(memory_mib), 0)::int AS memory_mib,
+       COALESCE(SUM(disk_mib), 0)::int AS disk_mib
+FROM vms
+WHERE created_by = ANY($1::uuid[])
+  AND status IN ('pending', 'running', 'stopped')
+GROUP BY created_by
+`
+
+type SumActiveVMUsageByOwnersRow struct {
+	CreatedBy pgtype.UUID
+	CPUs      int32
+	MemoryMiB int32
+	DiskMiB   int32
+}
+
+func (q *Queries) SumActiveVMUsageByOwners(ctx context.Context, owners []pgtype.UUID) ([]SumActiveVMUsageByOwnersRow, error) {
+	rows, err := q.db.Query(ctx, sumActiveVMUsageByOwners, owners)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []SumActiveVMUsageByOwnersRow
+	for rows.Next() {
+		var i SumActiveVMUsageByOwnersRow
+		if err := rows.Scan(
+			&i.CreatedBy,
+			&i.CPUs,
+			&i.MemoryMiB,
+			&i.DiskMiB,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const switchVMHost = `-- name: SwitchVMHost :execrows
 UPDATE vms
 SET client_id       = $1,

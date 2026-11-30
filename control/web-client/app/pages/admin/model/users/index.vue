@@ -23,9 +23,14 @@ const columns: DataTableColumn[] = [
   { key: 'email', label: 'Email' },
   { key: 'name', label: 'Name' },
   { key: 'role', label: 'Role' },
+  { key: 'vcpu', label: 'vCPU' },
+  { key: 'ram', label: 'RAM (GiB)' },
+  { key: 'disk', label: 'Disk (GiB)' },
   { key: 'created', label: 'Created' },
-  { key: 'actions', label: 'Actions', align: 'right' },
+  { key: 'actions', label: 'Actions', align: 'right', class: 'sticky right-0 bg-[color-mix(in_oklab,var(--muted)_40%,var(--background))] shadow-[inset_1px_0_0_var(--border)]' },
 ]
+
+const stickyCell = 'sticky right-0 bg-background shadow-[inset_1px_0_0_var(--border)] transition-colors [tr:hover>&]:bg-[color-mix(in_oklab,var(--muted)_50%,var(--background))]'
 
 definePageMeta({ middleware: ['auth', 'admin'] })
 useHead({ title: 'dummie — admin · users' })
@@ -37,6 +42,12 @@ interface AdminUser {
   first_name: string
   last_name: string
   user_type: string
+  vcpu_limit: number
+  memory_limit_mib: number
+  disk_limit_mib: number
+  vcpu_used: number
+  memory_used_mib: number
+  disk_used_mib: number
   created_at: string
 }
 
@@ -57,6 +68,18 @@ async function readMessage(res: Response): Promise<string | null> {
   catch {
     return null
   }
+}
+
+function gib(mib: number) {
+  return String(Number((mib / 1024).toFixed(2)))
+}
+
+function quota(u: AdminUser) {
+  return [
+    { key: 'vcpu', used: String(u.vcpu_used), limit: String(u.vcpu_limit), over: u.vcpu_used > u.vcpu_limit },
+    { key: 'ram', used: gib(u.memory_used_mib), limit: gib(u.memory_limit_mib), over: u.memory_used_mib > u.memory_limit_mib },
+    { key: 'disk', used: gib(u.disk_used_mib), limit: gib(u.disk_limit_mib), over: u.disk_used_mib > u.disk_limit_mib },
+  ]
 }
 
 function fmtDate(s: string) {
@@ -253,8 +276,11 @@ async function confirmDelete() {
             {{ u.user_type }}
           </Badge>
         </TableCell>
+        <TableCell v-for="q in quota(u)" :key="q.key" class="font-mono text-xs font-semibold">
+          <span :class="q.over && 'text-destructive'">{{ q.used }}</span><span class="font-normal text-muted-foreground">/</span>{{ q.limit }}
+        </TableCell>
         <TableCell class="text-muted-foreground">{{ fmtDate(u.created_at) }}</TableCell>
-        <TableCell class="text-right">
+        <TableCell :class="['text-right', stickyCell]">
           <Button
             variant="ghost"
             size="icon"

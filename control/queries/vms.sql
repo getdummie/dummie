@@ -111,6 +111,16 @@ FROM vms
 WHERE created_by = $1
   AND status IN ('pending', 'running', 'stopped');
 
+-- name: SumActiveVMUsageByOwners :many
+SELECT created_by,
+       COALESCE(SUM(cpus), 0)::int AS cpus,
+       COALESCE(SUM(memory_mib), 0)::int AS memory_mib,
+       COALESCE(SUM(disk_mib), 0)::int AS disk_mib
+FROM vms
+WHERE created_by = ANY(sqlc.arg(owners)::uuid[])
+  AND status IN ('pending', 'running', 'stopped')
+GROUP BY created_by;
+
 -- name: ListProxySSHUsersByClient :many
 -- session_user is the account a session lands in: this vm's own override if it
 -- has one, otherwise the user its os image declared. The image user is read from

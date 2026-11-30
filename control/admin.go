@@ -133,6 +133,9 @@ type adminUserDTO struct {
 	VCPULimit      int32  `json:"vcpu_limit"`
 	MemoryLimitMiB int32  `json:"memory_limit_mib"`
 	DiskLimitMiB   int32  `json:"disk_limit_mib"`
+	VCPUUsed       *int32 `json:"vcpu_used,omitempty"`
+	MemoryUsedMiB  *int32 `json:"memory_used_mib,omitempty"`
+	DiskUsedMiB    *int32 `json:"disk_used_mib,omitempty"`
 	CreatedAt      string `json:"created_at"`
 	UpdatedAt      string `json:"updated_at"`
 }
@@ -167,9 +170,24 @@ func (h *AdminHandler) ListUsers(c *echo.Context) error {
 	if err != nil {
 		return echo.NewHTTPError(http.StatusInternalServerError, "could not list users")
 	}
+	ids := make([]pgtype.UUID, len(rows))
+	for i, u := range rows {
+		ids[i] = u.ID
+	}
+	usage, err := h.q.SumActiveVMUsageByOwners(ctx, ids)
+	if err != nil {
+		return echo.NewHTTPError(http.StatusInternalServerError, "could not total user usage")
+	}
+	used := make(map[pgtype.UUID]db.SumActiveVMUsageByOwnersRow, len(usage))
+	for _, r := range usage {
+		used[r.CreatedBy] = r
+	}
 	items := make([]adminUserDTO, 0, len(rows))
 	for _, u := range rows {
-		items = append(items, toAdminUserDTO(u))
+		dto := toAdminUserDTO(u)
+		r := used[u.ID]
+		dto.VCPUUsed, dto.MemoryUsedMiB, dto.DiskUsedMiB = &r.CPUs, &r.MemoryMiB, &r.DiskMiB
+		items = append(items, dto)
 	}
 	return c.JSON(http.StatusOK, pageEnvelope(items, total, limit, offset))
 }

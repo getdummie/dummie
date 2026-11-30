@@ -9,6 +9,9 @@
                     "disk_limit_mib": {
                         "type": "integer"
                     },
+                    "disk_used_mib": {
+                        "type": "integer"
+                    },
                     "email": {
                         "type": "string"
                     },
@@ -30,6 +33,9 @@
                     "memory_limit_mib": {
                         "type": "integer"
                     },
+                    "memory_used_mib": {
+                        "type": "integer"
+                    },
                     "public_key": {
                         "type": "string"
                     },
@@ -43,6 +49,9 @@
                         "type": "string"
                     },
                     "vcpu_limit": {
+                        "type": "integer"
+                    },
+                    "vcpu_used": {
                         "type": "integer"
                     }
                 },
