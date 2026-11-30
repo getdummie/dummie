@@ -36,7 +36,7 @@ func (d *daemon) harnessFor(name string) (harness, error) {
 
 // userBins are where installers put binaries; ssh runs attach without a
 // login shell, so the image's PATH alone misses them.
-var userBins = []string{".bun/bin", ".local/bin", ".opencode/bin", ".npm-global/bin"}
+var userBins = []string{".bun/bin", ".local/bin", ".opencode/bin", ".npm-global/bin", ".pi/agent/bin"}
 
 // withUserBins puts them ahead of path. Missing dirs are kept, so an install
 // made while the daemon runs is found without a restart.

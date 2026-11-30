@@ -424,11 +424,11 @@ func TestSummarizeAllCachesUntilChanged(t *testing.T) {
 
 func TestWithUserBins(t *testing.T) {
 	got := withUserBins("/home/u", "/home/u/.local/bin:/usr/bin")
-	want := "/home/u/.bun/bin:/home/u/.opencode/bin:/home/u/.npm-global/bin:/home/u/.local/bin:/usr/bin"
+	want := "/home/u/.bun/bin:/home/u/.opencode/bin:/home/u/.npm-global/bin:/home/u/.pi/agent/bin:/home/u/.local/bin:/usr/bin"
 	if got != want {
 		t.Fatalf("got %q, want %q", got, want)
 	}
-	if got := withUserBins("/home/u", ""); !strings.HasSuffix(got, "/home/u/.npm-global/bin") {
+	if got := withUserBins("/home/u", ""); !strings.HasSuffix(got, "/home/u/.pi/agent/bin") {
 		t.Fatalf("an empty PATH left a trailing separator: %q", got)
 	}
 }
