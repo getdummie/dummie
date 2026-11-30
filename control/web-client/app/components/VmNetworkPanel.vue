@@ -40,7 +40,7 @@ const deniedRows = computed(() => props.denied.map(d => ({
   d,
   covered: deniedCovered(d, props.targets),
   parent: deniedParent(d, props.targets),
-})))
+})).sort((a, b) => Number(a.covered) - Number(b.covered)))
 </script>
 
 <template>
