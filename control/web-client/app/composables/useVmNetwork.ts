@@ -39,14 +39,14 @@ export function useVmNetwork(vmId: Ref<string>) {
   const allowing = ref<string | null>(null)
   const allowError = ref<string | null>(null)
 
-  async function allow(d: DeniedAttempt) {
+  async function allow(d: DeniedAttempt, ttl?: number) {
     allowing.value = deniedKey(d)
     allowError.value = null
     try {
       const res = await authFetch(`/vms/${vmId.value}/targets`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(tempAllowPayload(d)),
+        body: JSON.stringify(tempAllowPayload(d, ttl)),
       })
       if (!res.ok && res.status !== 409) throw new Error(`HTTP ${res.status}`)
       await loadTargets()

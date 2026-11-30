@@ -275,7 +275,7 @@ export function deniedKey(d: DeniedAttempt) {
   return `${d.kind}-${d.domain}-${d.address}-${d.proto}-${d.port}`
 }
 
-export function tempAllowPayload(d: DeniedAttempt) {
+export function tempAllowPayload(d: DeniedAttempt, ttl = tempAllowTTL) {
   const byName = d.kind === 'lookup' || (!!d.domain && (d.port === 443 || d.port === 80))
   const rule = byName
     ? {
@@ -290,7 +290,7 @@ export function tempAllowPayload(d: DeniedAttempt) {
         transport: d.proto === 'icmp' ? 'icmp' : (d.proto || 'tcp'),
         ports: d.proto === 'icmp' ? '' : String(d.port),
       }
-  return { ...rule, note: '', ttl_seconds: tempAllowTTL }
+  return { ...rule, note: '', ttl_seconds: ttl }
 }
 
 export function describeTarget(form: TargetForm) {

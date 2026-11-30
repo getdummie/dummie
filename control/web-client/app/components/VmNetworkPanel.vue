@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { DeniedAttempt, TargetRecord } from '@/lib/targets'
-import { ClockPlus, RefreshCw } from '@lucide/vue'
+import { ClockPlus, Pin, RefreshCw } from '@lucide/vue'
 import Hostname from '@/components/Hostname.vue'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
@@ -16,7 +16,7 @@ const props = defineProps<{
   refreshing: boolean
 }>()
 
-defineEmits<{ allow: [d: DeniedAttempt], refresh: [] }>()
+defineEmits<{ allow: [d: DeniedAttempt, ttl?: number], refresh: [] }>()
 
 const tempAllowMinutes = tempAllowTTL / 60
 
@@ -80,25 +80,42 @@ const deniedRows = computed(() => props.denied.map(d => ({
             class="-mx-2 rounded-md px-2 py-1.5"
             :class="row.covered && 'bg-primary/10'"
           >
-            <div class="grid grid-cols-[minmax(0,1fr)_auto_1.5rem] items-center gap-x-2">
+            <div class="grid grid-cols-[minmax(0,1fr)_auto_1.5rem_1.5rem] items-center gap-x-2">
               <Hostname :name="deniedLabel(row.d)" class="min-w-0 font-mono text-xs break-all" />
               <span class="font-mono text-xs tabular-nums text-muted-foreground">{{ row.d.attempts }}</span>
-              <span v-if="row.covered" class="size-6" aria-hidden="true" />
-              <Tooltip v-else>
-                <TooltipTrigger as-child>
-                  <Button
-                    variant="ghost"
-                    size="icon-xs"
-                    class="shrink-0"
-                    :disabled="allowing === deniedKey(row.d)"
-                    :aria-label="`Temporarily allow ${deniedLabel(row.d)} for ${tempAllowMinutes} minutes`"
-                    @click="$emit('allow', row.d)"
-                  >
-                    <ClockPlus :class="allowing === deniedKey(row.d) && 'animate-pulse'" aria-hidden="true" />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>Allow for {{ tempAllowMinutes }} minutes</TooltipContent>
-              </Tooltip>
+              <span v-if="row.covered" class="col-span-2 h-6" aria-hidden="true" />
+              <template v-else>
+                <Tooltip>
+                  <TooltipTrigger as-child>
+                    <Button
+                      variant="ghost"
+                      size="icon-xs"
+                      class="shrink-0"
+                      :disabled="allowing === deniedKey(row.d)"
+                      :aria-label="`Temporarily allow ${deniedLabel(row.d)} for ${tempAllowMinutes} minutes`"
+                      @click="$emit('allow', row.d)"
+                    >
+                      <ClockPlus :class="allowing === deniedKey(row.d) && 'animate-pulse'" aria-hidden="true" />
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent>Allow for {{ tempAllowMinutes }} minutes</TooltipContent>
+                </Tooltip>
+                <Tooltip>
+                  <TooltipTrigger as-child>
+                    <Button
+                      variant="ghost"
+                      size="icon-xs"
+                      class="shrink-0"
+                      :disabled="allowing === deniedKey(row.d)"
+                      :aria-label="`Permanently allow ${deniedLabel(row.d)}`"
+                      @click="$emit('allow', row.d, 0)"
+                    >
+                      <Pin :class="allowing === deniedKey(row.d) && 'animate-pulse'" aria-hidden="true" />
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent>Allow permanently</TooltipContent>
+                </Tooltip>
+              </template>
               <div class="col-span-2 font-mono text-[11px] text-muted-foreground">
                 <span v-if="row.covered" class="text-primary-text">
                   allowed<template v-if="row.parent"> via <span class="font-semibold">{{ row.parent }}</span></template>
