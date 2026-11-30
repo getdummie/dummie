@@ -292,7 +292,7 @@ async function importFile(file: File | undefined) {
           <div class="space-y-3 border-t border-border pt-4">
             <div class="flex items-center justify-between gap-3">
               <p class="text-sm font-medium">Destinations</p>
-              <Button type="button" variant="outline" size="sm" class="font-mono text-xs" @click="entries = [...entries, blankTarget()]">
+              <Button type="button" variant="outline" size="sm" class="font-mono text-xs" @click="entries = [blankTarget(), ...entries]">
                 <Plus class="size-4" aria-hidden="true" />
                 Add
               </Button>
