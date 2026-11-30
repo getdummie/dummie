@@ -27,10 +27,9 @@ const columns: DataTableColumn[] = [
   { key: 'ram', label: 'RAM (GiB)' },
   { key: 'disk', label: 'Disk (GiB)' },
   { key: 'created', label: 'Created' },
-  { key: 'actions', label: 'Actions', align: 'right', class: 'sticky right-0 bg-[color-mix(in_oklab,var(--muted)_40%,var(--background))] shadow-[inset_1px_0_0_var(--border)]' },
+  { key: 'actions', label: 'Actions', align: 'right' },
 ]
 
-const stickyCell = 'sticky right-0 bg-background shadow-[inset_1px_0_0_var(--border)] transition-colors [tr:hover>&]:bg-[color-mix(in_oklab,var(--muted)_50%,var(--background))]'
 
 definePageMeta({ middleware: ['auth', 'admin'] })
 useHead({ title: 'dummie — admin · users' })
@@ -253,6 +252,7 @@ async function confirmDelete() {
 
     <DataTable
       label="Users"
+      sticky-actions
       :columns="columns"
       :loading="loading"
       loading-label="Loading users…"
@@ -283,7 +283,7 @@ async function confirmDelete() {
           <span :class="q.over && 'text-destructive'">{{ q.used }}</span><span class="font-normal text-muted-foreground">/</span>{{ q.limit }}
         </TableCell>
         <TableCell class="text-muted-foreground">{{ fmtDate(u.created_at) }}</TableCell>
-        <TableCell :class="['text-right', stickyCell]">
+        <TableCell class="text-right">
           <Button
             variant="ghost"
             size="icon"

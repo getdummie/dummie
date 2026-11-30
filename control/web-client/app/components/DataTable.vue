@@ -14,6 +14,7 @@ const props = withDefaults(
     loadingLabel?: string
     empty?: boolean
     frame?: boolean
+    stickyActions?: boolean
     class?: HTMLAttributes['class']
   }>(),
   { loadingRows: 5, frame: true },
@@ -27,6 +28,13 @@ const edges = [
 
 const rhythm = '[&_th]:h-auto [&_th]:py-3 [&_td]:py-3'
 
+const sticky = [
+  '[&_th:last-child]:sticky [&_th:last-child]:right-0 [&_td:last-child]:sticky [&_td:last-child]:right-0',
+  '[&_th:last-child]:shadow-[inset_1px_0_0_var(--border)] [&_td:last-child]:shadow-[inset_1px_0_0_var(--border)]',
+  '[&_th:last-child]:bg-[color-mix(in_oklab,var(--muted)_40%,var(--background))] [&_td:last-child]:bg-background',
+  '[&_tr:hover>td:last-child]:bg-[color-mix(in_oklab,var(--muted)_50%,var(--background))]',
+].join(' ')
+
 const headings = '[&_th]:font-mono [&_th]:text-xs [&_th]:font-normal [&_th]:tracking-wider [&_th]:uppercase [&_th]:text-muted-foreground'
 </script>
 
@@ -37,7 +45,7 @@ const headings = '[&_th]:font-mono [&_th]:text-xs [&_th]:font-normal [&_th]:trac
     :aria-busy="props.loading"
   >
     <p v-if="props.loading && props.loadingLabel" class="sr-only">{{ props.loadingLabel }}</p>
-    <Table :label="props.label" :class="cn(edges, rhythm, headings)">
+    <Table :label="props.label" :class="cn(edges, rhythm, headings, props.stickyActions && sticky)">
       <TableHeader :class="cn('bg-muted/40', !props.frame && 'border-t border-border')">
         <TableRow class="hover:bg-transparent">
           <TableHead

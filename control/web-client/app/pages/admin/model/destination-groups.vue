@@ -225,6 +225,7 @@ async function importFile(file: File | undefined) {
 
     <DataTable
       label="Destination groups"
+      sticky-actions
       :columns="columns"
       :loading="loading"
       :loading-rows="3"

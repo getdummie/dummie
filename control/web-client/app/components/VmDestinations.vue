@@ -127,10 +127,9 @@ const targetColumns: DataTableColumn[] = [
   { key: 'note', label: 'Note' },
   { key: 'expires', label: 'Expires' },
   { key: 'last_connected', label: 'Last connected', align: 'right' },
-  { key: 'actions', label: 'Actions', align: 'right', class: 'sticky right-0 bg-[color-mix(in_oklab,var(--muted)_40%,var(--background))] shadow-[inset_1px_0_0_var(--border)]' },
+  { key: 'actions', label: 'Actions', align: 'right' },
 ]
 
-const stickyActionsCell = 'sticky right-0 bg-background shadow-[inset_1px_0_0_var(--border)] transition-colors [tr:hover>&]:bg-[color-mix(in_oklab,var(--muted)_50%,var(--background))]'
 
 
 function fmtShortDate(s: string) {
@@ -1113,7 +1112,7 @@ async function removeTarget(t: TargetRecord) {
       <FormError v-if="loadError" id="targets-load-error" :message="loadError" class="mx-4 mb-3" />
       <FormError v-if="targetActionError" id="target-action-error" :message="targetActionError" class="mx-4 mb-3" />
       <TooltipProvider :delay-duration="150">
-      <DataTable label="Allowed destinations" :columns="targetColumns" :empty="!targets.length && !vmGroups.length" :frame="false">
+      <DataTable label="Allowed destinations" sticky-actions :columns="targetColumns" :empty="!targets.length && !vmGroups.length" :frame="false">
         <template #empty>
           No destinations recorded.
         </template>
@@ -1153,7 +1152,7 @@ async function removeTarget(t: TargetRecord) {
             <template v-if="!activityAvailable">—</template>
             <template v-else>{{ lastConnected(g) }}</template>
           </TableCell>
-          <TableCell :class="['text-right', stickyActionsCell]">
+          <TableCell class="text-right">
             <div v-if="timeLeft(g.expires_at) !== 'overdue'" class="flex items-center justify-end gap-1">
               <Tooltip v-if="g.expires_at">
                 <TooltipTrigger as-child>
@@ -1217,7 +1216,7 @@ async function removeTarget(t: TargetRecord) {
             <template v-if="!activityAvailable">—</template>
             <template v-else>{{ lastConnected(t) }}</template>
           </TableCell>
-          <TableCell :class="['text-right', stickyActionsCell]">
+          <TableCell class="text-right">
             <div v-if="timeLeft(t.expires_at) !== 'overdue'" class="flex items-center justify-end gap-1">
               <Tooltip v-if="t.expires_at">
                 <TooltipTrigger as-child>
