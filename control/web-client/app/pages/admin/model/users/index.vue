@@ -84,7 +84,10 @@ function quota(u: AdminUser) {
 
 function fmtDate(s: string) {
   const d = new Date(s)
-  return Number.isNaN(d.getTime()) ? s : d.toLocaleString()
+  if (Number.isNaN(d.getTime())) return s
+  const pad = (n: number) => String(n).padStart(2, '0')
+  const h = d.getHours() % 12 || 12
+  return `${pad(d.getDate())}-${pad(d.getMonth() + 1)}-${d.getFullYear()} ${pad(h)}:${pad(d.getMinutes())}:${pad(d.getSeconds())} ${d.getHours() < 12 ? 'AM' : 'PM'}`
 }
 
 async function load() {
