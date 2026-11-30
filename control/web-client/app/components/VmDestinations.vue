@@ -127,8 +127,10 @@ const targetColumns: DataTableColumn[] = [
   { key: 'note', label: 'Note' },
   { key: 'expires', label: 'Expires' },
   { key: 'last_connected', label: 'Last connected', align: 'right' },
-  { key: 'actions', label: 'Actions', align: 'right' },
+  { key: 'actions', label: 'Actions', align: 'right', class: 'sticky right-0 bg-[color-mix(in_oklab,var(--muted)_40%,var(--background))] shadow-[inset_1px_0_0_var(--border)]' },
 ]
+
+const stickyActionsCell = 'sticky right-0 bg-background shadow-[inset_1px_0_0_var(--border)] transition-colors [tr:hover>&]:bg-[color-mix(in_oklab,var(--muted)_50%,var(--background))]'
 
 
 function fmtShortDate(s: string) {
@@ -1151,7 +1153,7 @@ async function removeTarget(t: TargetRecord) {
             <template v-if="!activityAvailable">—</template>
             <template v-else>{{ lastConnected(g) }}</template>
           </TableCell>
-          <TableCell class="text-right">
+          <TableCell :class="['text-right', stickyActionsCell]">
             <div v-if="timeLeft(g.expires_at) !== 'overdue'" class="flex items-center justify-end gap-1">
               <Tooltip v-if="g.expires_at">
                 <TooltipTrigger as-child>
@@ -1215,7 +1217,7 @@ async function removeTarget(t: TargetRecord) {
             <template v-if="!activityAvailable">—</template>
             <template v-else>{{ lastConnected(t) }}</template>
           </TableCell>
-          <TableCell class="text-right">
+          <TableCell :class="['text-right', stickyActionsCell]">
             <div v-if="timeLeft(t.expires_at) !== 'overdue'" class="flex items-center justify-end gap-1">
               <Tooltip v-if="t.expires_at">
                 <TooltipTrigger as-child>
