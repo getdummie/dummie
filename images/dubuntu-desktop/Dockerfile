@@ -1,3 +1,7 @@
+ARG BUN_VERSION=latest
+
+FROM docker.io/oven/bun:${BUN_VERSION} AS bun
+
 FROM ubuntu:26.04
 
 ENV DEBIAN_FRONTEND=noninteractive
@@ -37,6 +41,31 @@ RUN set -ex \
     ca-certificates \
     fonts-noto-color-emoji \
     fonts-noto-core \
+    fonts-symbola \
+    fonts-indic \
+    fonts-liberation \
+    udev \
+    rsync \
+    lsof \
+    tmux \
+    git \
+    file \
+    xsel \
+    jq \
+    zip \
+    unzip \
+    bc \
+    oathtool \
+    fd-find \
+    ripgrep \
+    libatomic1 \
+    debian-archive-keyring \
+    podman \
+    podman-docker \
+    uidmap \
+    passt \
+    podman-compose \
+  && fc-cache -f \
   && apt clean \
   && rm -rf /var/lib/apt/lists/*
 
@@ -59,10 +88,72 @@ RUN set -ex \
   && apt clean \
   && rm -rf /var/lib/apt/lists/*
 
+# Ubuntu's chromium is a snap stub too; Debian's is real. Everything else from
+# Debian sits at priority 1 so it only fills deps Ubuntu doesn't have.
+RUN set -ex \
+  && k=/usr/share/keyrings/debian-archive-keyring.gpg \
+  && printf 'deb [signed-by=%s] https://deb.debian.org/debian trixie main\ndeb [signed-by=%s] https://deb.debian.org/debian-security trixie-security main\n' "$k" "$k" \
+       > /etc/apt/sources.list.d/debian.list \
+  && printf 'Package: *\nPin: release o=Debian\nPin-Priority: 1\n\nPackage: chromium*\nPin: release o=Debian\nPin-Priority: 1000\n' \
+       > /etc/apt/preferences.d/debian-chromium \
+  && apt update \
+  && apt install -y chromium \
+  && apt policy chromium | grep -q deb.debian.org \
+  && apt clean \
+  && rm -rf /var/lib/apt/lists/* \
+  && for n in chrome chromium-browser google-chrome google-chrome-stable; do \
+       ln -sf /usr/bin/chromium "/usr/local/bin/$n"; \
+     done \
+  && chromium --version
+
+ENV CHROME_PATH=/usr/bin/chromium
+ENV CHROME_BIN=/usr/bin/chromium
+ENV PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium
+
+ARG GO_VERSION=1.27.1
+RUN set -ex \
+  && ARCH="$(dpkg --print-architecture)" \
+  && curl -fsSL "https://go.dev/dl/go${GO_VERSION}.linux-${ARCH}.tar.gz" -o /tmp/go.tar.gz \
+  && tar -C /usr/local -xzf /tmp/go.tar.gz \
+  && rm /tmp/go.tar.gz
+
+ENV PATH=/usr/local/go/bin:$PATH
+ENV LANG=C.UTF-8
+ENV TERM=xterm-256color
+
+COPY --from=bun /usr/local/bin/bun /usr/local/bin/bun
+RUN set -ex \
+  && chmod 0755 /usr/local/bin/bun \
+  && ln -s /usr/local/bin/bun /usr/local/bin/bunx \
+  && ln -s /usr/local/bin/bun /usr/local/bin/node \
+  && bun --version
+
+COPY bun-as-npm /usr/local/bin/npm
+RUN set -e \
+  && BUN_INSTALL=/usr/local bun install -g "@earendil-works/pi-coding-agent" \
+  && chmod -R a+rX /usr/local/lib \
+  && chmod 0755 /usr/local/bin/npm \
+  && command -v pi
+
+# Rootless podman behind the docker CLI and API; short names resolve to
+# docker.io like they would under dockerd.
+RUN set -ex \
+  && touch /etc/containers/nodocker \
+  && mkdir -p /etc/containers/registries.conf.d \
+  && printf 'unqualified-search-registries = ["docker.io"]\nshort-name-mode = "permissive"\n' \
+       > /etc/containers/registries.conf.d/10-docker-compat.conf \
+  && mkdir -p /etc/environment.d \
+  && printf 'DOCKER_HOST=unix://${XDG_RUNTIME_DIR}/podman/podman.sock\n' \
+       > /etc/environment.d/20-docker-host.conf \
+  && printf 'export DOCKER_HOST="unix://${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/podman/podman.sock"\n' \
+       > /etc/profile.d/20-docker-host.sh \
+  && chmod 0644 /etc/profile.d/20-docker-host.sh
+
 RUN set -ex \
   && systemctl enable ssh \
   && systemctl enable systemd-resolved \
   && systemctl enable systemd-networkd \
+  && systemctl enable systemd-udevd \
   && systemctl set-default multi-user.target \
   && systemctl mask -- \
     snapd.service \
@@ -101,6 +192,8 @@ RUN set -ex \
   && adduser ubuntu sudo \
   && echo 'ubuntu ALL=(ALL) NOPASSWD:ALL' > /etc/sudoers.d/ubuntu \
   && chmod 0440 /etc/sudoers.d/ubuntu \
+  && (grep -q '^ubuntu:' /etc/subuid || usermod --add-subuids 100000-165535 ubuntu) \
+  && (grep -q '^ubuntu:' /etc/subgid || usermod --add-subgids 100000-165535 ubuntu) \
   && install -d -m 0755 /var/lib/systemd/linger \
   && touch /var/lib/systemd/linger/ubuntu
 
@@ -109,6 +202,22 @@ RUN set -ex \
   && printf 'LANG=C.UTF-8\nLC_ALL=C.UTF-8\n' > /etc/locale.conf \
   && printf 'LANG=C.UTF-8\nLC_ALL=C.UTF-8\n' >> /etc/environment \
   && sed -i 's/^#\?AcceptEnv LANG LC_\*/#AcceptEnv LANG LC_*/' /etc/ssh/sshd_config
+
+# ENV only reaches docker exec; booted as a VM, each of these is read by a
+# different consumer (environment.d covers the user manager, so the desktop).
+ARG VM_PATH_PREFIX=/usr/local/go/bin
+RUN set -ex \
+  && printf 'PATH=%s:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin\n' "$VM_PATH_PREFIX" >> /etc/environment \
+  && printf 'PATH=%s:$PATH\nexport PATH\n' "$VM_PATH_PREFIX" > /etc/profile.d/10-vm-path.sh \
+  && chmod 0644 /etc/profile.d/10-vm-path.sh \
+  && printf 'PATH=%s:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin\n' "$VM_PATH_PREFIX" \
+       > /etc/environment.d/10-vm-path.conf \
+  && printf 'Defaults secure_path="%s:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"\n' "$VM_PATH_PREFIX" > /etc/sudoers.d/secure_path \
+  && chmod 0440 /etc/sudoers.d/secure_path \
+  && visudo -c \
+  && mkdir -p /etc/systemd/system.conf.d \
+  && printf '[Manager]\nDefaultEnvironment=PATH=%s:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin\n' "$VM_PATH_PREFIX" \
+    > /etc/systemd/system.conf.d/10-vm-path.conf
 
 # gnome-remote-desktop runs in user mode, headless, under the lingering ubuntu
 # user's systemd: no login screen and no handover redirect, which the in-browser
@@ -179,7 +288,56 @@ RUN systemctl --global enable \
     pipewire.socket \
     pipewire-pulse.socket \
     wireplumber.service \
+    podman.socket \
     dummie-gnome-shell.service \
     dummie-remote-desktop.service
 
+RUN mkdir -p /home/ubuntu/.pi/agent
+COPY <<'EOF' /home/ubuntu/.pi/agent/APPEND_SYSTEM.md
+- Never add comments unless asked.
+- Network access is restricted. If you need a domain or IP whitelisted, ask the user with a reason in 10 words.
+- For accessing a browser you can access chromium over CDP
+EOF
+COPY <<'EOF' /home/ubuntu/.pi/agent/skills/web-development/SKILL.md
+---
+name: web-development
+description: "A base skill for developing web apps. Use this skill when you are starting with a fresh web development project for guidance on the architecture."
+---
+- golang echo server for backed (which serves APIs namespaced with /api/v1/ ) listening on port 8000 and host 0.0.0.0
+- vuejs for frontend
+- golang backend initializes the vuejs server on port 3000 and anything not coming on /api/v1/ gets internally routed to vuejs and served
+EOF
+COPY <<'EOF' /etc/bash_aliases
+alias d=docker
+alias dco="docker compose"
+alias v=nvim
+alias gst="git status"
+alias gp="git push"
+alias gl="git pull"
+alias ga="git add"
+alias gd="git diff"
+alias gb="git branch"
+EOF
+COPY <<'EOF' /etc/tmux.conf
+bind h select-pane -L
+bind j select-pane -D
+bind k select-pane -U
+bind l select-pane -R
+
+bind -r C-h previous-window
+bind -r C-l next-window
+
+bind Enter copy-mode
+
+setw -g mode-keys vi
+bind -T copy-mode-vi v send -X begin-selection
+bind -T copy-mode-vi y send -X copy-selection-and-cancel
+EOF
+RUN set -ex \
+  && chmod 0644 /etc/bash_aliases /etc/tmux.conf \
+  && printf '\n[ -f /etc/bash_aliases ] && . /etc/bash_aliases\n' >> /etc/bash.bashrc
+
+RUN chown -R ubuntu:ubuntu /home/ubuntu
+
 USER ubuntu
+WORKDIR /home/ubuntu
