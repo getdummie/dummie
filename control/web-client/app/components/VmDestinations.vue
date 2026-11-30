@@ -313,6 +313,9 @@ const alreadyAllowed = computed(() => {
   return covered
 })
 
+const deniedSorted = computed(() =>
+  [...denied.value].sort((a, b) => Number(alreadyAllowed.value.has(a)) - Number(alreadyAllowed.value.has(b))))
+
 const allowingDenied = ref<string | null>(null)
 const allowDeniedError = ref<string | null>(null)
 
@@ -1316,7 +1319,7 @@ async function removeTarget(t: TargetRecord) {
             Nothing has been denied.
           </template>
           <TableRow
-            v-for="d in denied"
+            v-for="d in deniedSorted"
             :key="deniedKey(d)"
             :class="alreadyAllowed.has(d) && 'bg-primary/10 hover:bg-primary/15'"
           >
