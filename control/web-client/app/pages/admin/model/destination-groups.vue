@@ -241,7 +241,7 @@ async function importFile(file: File | undefined) {
           <span class="font-mono">{{ g.name }}</span>
           <span v-if="g.description" class="block text-xs text-muted-foreground">{{ g.description }}</span>
         </TableCell>
-        <TableCell class="font-mono text-xs break-all text-muted-foreground">
+        <TableCell class="min-w-64 font-mono text-xs whitespace-normal wrap-anywhere text-muted-foreground">
           {{ g.entries.map(e => e.destination).join(', ') || '—' }}
         </TableCell>
         <TableCell class="text-right font-mono tabular-nums">{{ g.vm_count ?? 0 }}</TableCell>
