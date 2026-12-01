@@ -1,0 +1,10 @@
+{
+  "linkset": [
+    {
+      "anchor": "https://console-url.invalid/api/v1/",
+      "service-desc": [{ "href": "https://console-url.invalid/api/v1/openapi.json", "type": "application/json" }],
+      "service-doc": [{ "href": "https://console-url.invalid/docs", "type": "text/html" }],
+      "status": [{ "href": "https://console-url.invalid/api/v1/health", "type": "application/json" }]
+    }
+  ]
+}

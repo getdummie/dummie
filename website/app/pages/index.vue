@@ -2,11 +2,90 @@
 import '~/assets/css/story.css'
 import { mountStory } from '~/lib/story.js'
 
-const { consoleUrl } = useRuntimeConfig().public
+const { consoleUrl, siteUrl } = useRuntimeConfig().public
 
-const description = 'Your own computer in the cloud. Ready in seconds, sealed off from everything else, and yours for as long as you need.'
+const title = 'dummie — Self-Hosted MicroVM Sandboxes for Untrusted and AI Code'
+const description = 'Open-source, self-hosted cloud computers. Each one is a microVM with its own kernel, boots in seconds and reaches only the domains you allow.'
 
-useHead({ title: 'dummie — a smarter way to work' })
+const faq = [
+  {
+    q: 'What is dummie?',
+    a: 'dummie gives you your own computer in the cloud. Each one is a microVM with its own kernel, filesystem and network stack. It boots in seconds, reaches only the destinations you allow, and is yours until you delete it.',
+  },
+  {
+    q: 'How is a dummie machine different from a container?',
+    a: 'A container shares the host\'s kernel. A dummie machine is a real virtual machine with its own kernel behind a hardware boundary, with no shared filesystem and no shared process list, so code you did not write has nothing to escape into.',
+  },
+  {
+    q: 'How does network access work?',
+    a: 'A machine talks to nothing until you say so. You allow the domains and ports it may reach, and every connection attempt is logged as allowed or blocked.',
+  },
+  {
+    q: 'Can a machine use my GitHub token or LLM API keys?',
+    a: 'Yes, without ever holding them. Clone a private repo or call ChatGPT and Claude from inside the machine: the host adds the credential to the request on the way out, so the key never touches the VM.',
+  },
+  {
+    q: 'What can I use it for?',
+    a: 'Web development on a machine that isn\'t your laptop, malware analysis, running code an AI agent just wrote, sharing demos as a link, and full desktops in the browser. It\'s a computer, so size it and use it however you like.',
+  },
+  {
+    q: 'Can I self-host dummie?',
+    a: 'Yes. dummie is open source under AGPL-3.0 and self-hostable end to end: a control plane you run once, backed by PostgreSQL, ClickHouse and an S3-compatible store, plus any number of KVM hosts running dclient.',
+  },
+  {
+    q: 'Is there an API?',
+    a: 'Yes. Machines can be created and driven over a REST API under /api/v1, with an OpenAPI spec and a generated Python SDK. Scripts authenticate with a personal access token minted under Settings in the console.',
+  },
+]
+
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'Organization',
+      '@id': `${siteUrl}/#org`,
+      'name': 'dummie',
+      'url': `${siteUrl}/`,
+      'logo': `${siteUrl}/og.png`,
+      'sameAs': ['https://github.com/getdummie/dummie'],
+    },
+    {
+      '@type': 'WebSite',
+      '@id': `${siteUrl}/#website`,
+      'name': 'dummie',
+      'url': `${siteUrl}/`,
+      'publisher': { '@id': `${siteUrl}/#org` },
+    },
+    {
+      '@type': 'SoftwareApplication',
+      'name': 'dummie',
+      'url': `${siteUrl}/`,
+      description,
+      'applicationCategory': 'DeveloperApplication',
+      'operatingSystem': 'Linux',
+      'license': 'https://www.gnu.org/licenses/agpl-3.0.html',
+      'isAccessibleForFree': true,
+      'offers': { '@type': 'Offer', 'price': '0', 'priceCurrency': 'USD' },
+      'author': { '@type': 'Person', 'name': 'Ameya Shenoy', 'url': 'https://codingcoffee.dev' },
+      'publisher': { '@id': `${siteUrl}/#org` },
+      'sameAs': ['https://github.com/getdummie/dummie'],
+    },
+    {
+      '@type': 'FAQPage',
+      'mainEntity': faq.map(f => ({
+        '@type': 'Question',
+        'name': f.q,
+        'acceptedAnswer': { '@type': 'Answer', 'text': f.a },
+      })),
+    },
+  ],
+}
+
+useHead({
+  title,
+  link: [{ rel: 'alternate', type: 'text/markdown', href: '/index.md', title: 'dummie (Markdown)' }],
+  script: [{ type: 'application/ld+json', innerHTML: JSON.stringify(jsonLd) }],
+})
 useSeoMeta({
   description,
   ogTitle: 'dummie — a smarter way to work',
@@ -30,6 +109,7 @@ const chapters = [
   ['keys', 'Keys'],
   ['upgrades', 'Upgrades'],
   ['usecases', 'What it\'s for'],
+  ['faq', 'FAQ'],
   ['cta', 'Try now'],
 ]
 </script>
@@ -330,6 +410,21 @@ const chapters = [
               <div class="uc-meta"><div><h3 id="uc6">Anything else</h3><p>It's a computer. Size it and use it however you like.</p></div><span class="ts" /></div>
             </li>
           </ul>
+        </div>
+      </section>
+
+      <section id="faq" class="uc-sec faq-sec" aria-labelledby="faq-h">
+        <div class="wrap">
+          <div class="uc-head">
+            <h2 id="faq-h" class="eyebrow">FAQ</h2>
+            <span id="faq-slot" class="uc-slot" aria-hidden="true" />
+          </div>
+          <div class="faq">
+            <details v-for="f in faq" :key="f.q">
+              <summary><h3>{{ f.q }}</h3></summary>
+              <p>{{ f.a }}</p>
+            </details>
+          </div>
         </div>
       </section>
 

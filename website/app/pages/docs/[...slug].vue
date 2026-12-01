@@ -2,6 +2,7 @@
 import { ArrowLeft } from '@lucide/vue'
 
 const route = useRoute()
+const { siteUrl } = useRuntimeConfig().public
 
 const { data: page } = await useAsyncData(`docs-${route.path}`, () =>
   queryCollection('docs').path(route.path).first(),
@@ -11,7 +12,23 @@ if (!page.value) {
   throw createError({ statusCode: 404, statusMessage: 'Page not found', fatal: true })
 }
 
-useHead({ title: `dummie — ${page.value.title}` })
+useHead({
+  title: `dummie — ${page.value.title}`,
+  script: [{
+    type: 'application/ld+json',
+    innerHTML: JSON.stringify({
+      '@context': 'https://schema.org',
+      '@type': 'TechArticle',
+      'headline': page.value.title,
+      'description': page.value.description,
+      'articleSection': page.value.section,
+      'url': `${siteUrl}${page.value.path}`,
+      'image': `${siteUrl}/og.png`,
+      'author': { '@type': 'Person', 'name': 'Ameya Shenoy', 'url': 'https://codingcoffee.dev' },
+      'publisher': { '@type': 'Organization', 'name': 'dummie', 'url': `${siteUrl}/` },
+    }),
+  }],
+})
 useSeoMeta({
   description: page.value.description,
   ogTitle: `dummie — ${page.value.title}`,

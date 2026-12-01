@@ -400,3 +400,13 @@
 @keyframes st-flash { 0% { background: rgba(72,213,151,.25); } }
 @keyframes st-log { from { opacity: 0; transform: translateY(6px); } }
 @keyframes st-ring { 0% { opacity: 1; transform: scale(.3); } 100% { opacity: 0; transform: scale(1.4); } }
+
+.story .faq-sec { padding-block: 0 clamp(60px, 10vh, 120px); }
+.story .faq { margin-top: 28px; display: grid; gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.story .faq details { background: var(--bg); }
+.story .faq summary { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 18px 20px; cursor: pointer; list-style: none; outline-offset: -3px; }
+.story .faq summary::-webkit-details-marker { display: none; }
+.story .faq summary::after { content: '+'; flex: none; font-family: var(--fm); color: var(--dim); transition: transform .2s, color .2s; }
+.story .faq details[open] summary::after { transform: rotate(45deg); color: var(--oxide-t); }
+.story .faq h3 { margin: 0; font-size: 1.02rem; font-weight: 600; letter-spacing: -.01em; }
+.story .faq p { margin: 0; padding: 0 20px 20px; max-width: 72ch; font-size: .95rem; color: var(--muted); }

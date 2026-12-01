@@ -6,6 +6,9 @@ const ogImage = `${siteUrl}/og.png`
 const canonical = computed(() => `${siteUrl}${route.path === '/' ? '' : route.path.replace(/\/$/, '')}`)
 
 useSeoMeta({
+  robots: 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1',
+  author: 'Ameya Shenoy',
+  applicationName: 'dummie',
   ogSiteName: 'dummie',
   ogType: 'website',
   ogLocale: 'en_US',

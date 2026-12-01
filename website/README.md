@@ -58,7 +58,9 @@ docker run -e CONSOLE_URL=https://console.example.com -p 8080:8080 dummie-websit
 
 The substitution covers `.html`, `.js` and `.json`, since the URL appears both in
 the prerendered markup and in the payload the client hydrates from — they have to
-agree or Vue reports a mismatch. It also means the container writes to `/srv` on
+agree or Vue reports a mismatch. It also covers the agent-facing files in
+`public/` (`llms.txt`, `*.md`, `.well-known/api-catalog`), which use the same
+sentinel. It also means the container writes to `/srv` on
 boot, so it cannot run with a read-only root filesystem.
 
 The sentinel is an absolute URL rather than a bare token on purpose: the

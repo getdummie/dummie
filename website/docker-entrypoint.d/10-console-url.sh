@@ -7,7 +7,7 @@ SENTINEL="https://console-url.invalid"
 
 url="${CONSOLE_URL%/}"
 
-find /srv -type f \( -name '*.html' -o -name '*.js' -o -name '*.json' \) \
+find /srv -type f \( -name '*.html' -o -name '*.js' -o -name '*.json' -o -name '*.md' -o -name '*.txt' -o -name 'api-catalog' \) \
   -exec sed -i "s|${SENTINEL}|${url}|g" {} +
 
 if grep -rql "$SENTINEL" /srv 2>/dev/null; then

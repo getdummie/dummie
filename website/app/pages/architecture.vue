@@ -11,12 +11,12 @@ const notes = [
     body: '`dpipe` owns the file descriptor, not `dproxy`. Connection lifetime is deliberately decoupled from the lifetime of the process that accepted it, so shipping a new `dproxy` disconnects nobody.',
   },
   {
-    title: 'Guest do not need any credentials',
-    body: 'Credentials are injected in realtime into requests by intproxy, so the guest VMs can operate without having any keys on them',
+    title: 'Guests do not need any credentials',
+    body: 'Credentials are injected in realtime into requests by `intproxy`, so the guest VMs can operate without having any keys on them.',
   },
   {
     title: 'Restarts do not disconnect anyone',
-    body: 'Every single compoenet (with the obvious exception of microVMs) can be restarted without affecting workloads running on the VM',
+    body: 'Every single component (with the obvious exception of microVMs) can be restarted without affecting workloads running on the VM.',
   },
 ]
 
@@ -24,10 +24,15 @@ function parts(body: string) {
   return body.split('`').map((text, i) => ({ text, code: i % 2 === 1 }))
 }
 
-useHead({ title: 'dummie — architecture' })
+const title = 'dummie architecture — control plane, QEMU hosts and microVMs'
+
+useHead({
+  title,
+  link: [{ rel: 'alternate', type: 'text/markdown', href: '/architecture.md', title: 'dummie architecture (Markdown)' }],
+})
 useSeoMeta({
   description,
-  ogTitle: 'dummie — architecture',
+  ogTitle: title,
   ogDescription: description,
 })
 </script>

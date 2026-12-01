@@ -804,13 +804,17 @@ export function mountStory(root) {
     id: 'usecases', el: $('#usecases'), tall: false,
     orb: () => UC.active ? { anchor: UC.active.querySelector('.ts'), glow: 0.8, stiff: 11 } : { anchor: UC.slot, glow: 0.5 },
   }
+  const faqScene = {
+    id: 'faq', el: $('#faq'), tall: false,
+    orb: () => ({ anchor: $('#faq-slot'), glow: 0.5 }),
+  }
   const ctaScene = {
     id: 'cta', el: $('#cta'), tall: false,
     orb: () => ({ anchor: $('#cta-slot'), follow: true, float: true, glow: 0.9, stiff: 6 }),
   }
 
   /* ---------- loop ---------- */
-  const scenes = [heroScene, fsyScene, isoScene, netScene, keysScene, upScene, ucScene, ctaScene]
+  const scenes = [heroScene, fsyScene, isoScene, netScene, keysScene, upScene, ucScene, faqScene, ctaScene]
   scenes.forEach(s => { s.last = -1 })
   const rail = $$('.rail a')
   const boot0 = performance.now()
