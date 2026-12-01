@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { FitAddon } from '@xterm/addon-fit'
+import { WebLinksAddon } from '@xterm/addon-web-links'
 import { Terminal } from '@xterm/xterm'
 import '@xterm/xterm/css/xterm.css'
 import { toast } from 'vue-sonner'
@@ -240,6 +241,11 @@ function copyText(text: string) {
     .catch(() => toast.error('Could not copy to clipboard'))
 }
 
+function openUrl(uri: string) {
+  if (!/^https?:\/\//i.test(uri)) return
+  window.open(uri, '_blank', 'noopener,noreferrer')
+}
+
 onMounted(async () => {
   let vm: VM
   try {
@@ -267,6 +273,7 @@ onMounted(async () => {
     fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
     fontSize: props.fontSize ?? 13,
     theme: { ...theme.value },
+    linkHandler: { activate: (_e, uri) => openUrl(uri) },
   })
   fit = new FitAddon()
   term.loadAddon(fit)
@@ -275,6 +282,7 @@ onMounted(async () => {
   term.onData(data => send(applyModifiers(data)))
   term.onResize(() => sendResize())
   term.parser.registerOscHandler(52, handleOsc52)
+  term.loadAddon(new WebLinksAddon((_e, uri) => openUrl(uri)))
   termEl.value!.addEventListener('mousedown', () => {
     window.addEventListener('mouseup', copySelection, { once: true })
   })

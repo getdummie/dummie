@@ -1,0 +1,5 @@
+{
+  "dependencies": {
+    "@xterm/addon-web-links": "^0.11.0"
+  }
+}
