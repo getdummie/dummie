@@ -69,6 +69,17 @@ trying to render it. `.invalid` is reserved by RFC 2606, so a missed substitutio
 can never resolve to a real host — and the entrypoint refuses to start nginx if
 it finds the sentinel left in `/srv`.
 
+### Cloudflare Web Analytics
+
+Set `CF_ANALYTICS_TOKEN` on the container to enable it. At startup,
+`docker-entrypoint.d/20-cf-analytics.sh` adds the Cloudflare beacon to every
+prerendered `.html` file and adds the Cloudflare hosts to the CSP in the nginx
+config. When it is unset, nothing changes.
+
+```sh
+docker run -e CF_ANALYTICS_TOKEN=<token> -e CONSOLE_URL=... -p 8080:8080 dummie-website
+```
+
 ## Production
 
 ```sh
