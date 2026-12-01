@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowUp, Download, File as FileIcon, Folder, RefreshCw, Upload } from '@lucide/vue'
+import { ArrowUp, Download, File as FileIcon, Folder, RefreshCw, Trash2, Upload } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
@@ -14,6 +14,7 @@ const props = defineProps<{
   list: (path: string) => Promise<{ path: string, entries: AgentDirEntry[] }>
   upload: (file: File, onProgress?: (fraction: number) => void, opts?: { dest?: string, overwrite?: boolean }) => Promise<string>
   readRaw: (cwd: string, path: string, type: string, onProgress?: (fraction: number) => void, download?: boolean) => Promise<Blob>
+  remove: (path: string) => Promise<void>
 }>()
 
 interface Transfer {
@@ -35,6 +36,9 @@ const listError = ref<string | null>(null)
 const overwrite = ref(false)
 const dragging = ref(false)
 const transfers = ref<Transfer[]>([])
+const confirming = ref<string | null>(null)
+const deleting = ref<string | null>(null)
+const vFocus = { mounted: (el: HTMLElement) => el.focus() }
 const fileInput = useTemplateRef<HTMLInputElement>('fileInput')
 let nextId = 0
 let queue = Promise.resolve()
@@ -141,6 +145,28 @@ async function download(entry: AgentDirEntry) {
   }
 }
 
+function askDelete(name: string) {
+  if (confirming.value === name) return void remove(name)
+  confirming.value = name
+}
+
+async function remove(name: string) {
+  confirming.value = null
+  const target = dir.value
+  deleting.value = name
+  try {
+    await props.remove(join(target, name))
+    toast.success(`Deleted ${name}`)
+  }
+  catch (e) {
+    toast.error(`Could not delete ${name}`, { description: tooOld(e) ? upgradeHint : e instanceof Error ? e.message : undefined })
+  }
+  finally {
+    deleting.value = null
+    if (dir.value === target) await open(target)
+  }
+}
+
 function onPick(ev: Event) {
   const input = ev.target as HTMLInputElement
   enqueue(input.files)
@@ -182,6 +208,7 @@ function fmtBytes(n: number) {
   return `${v.toFixed(v < 10 ? 1 : 0)} ${units[i]}`
 }
 
+watch(dir, () => { confirming.value = null })
 watch(() => props.connected, (ok) => {
   if (ok) void open(dir.value || props.initialPath)
 }, { immediate: true })
@@ -249,6 +276,30 @@ onBeforeUnmount(() => window.removeEventListener('paste', onPaste))
             <Download class="size-3.5" aria-hidden="true" />
           </Button>
         </template>
+        <Button
+          v-if="confirming === e.name"
+          v-focus
+          variant="destructive"
+          size="sm"
+          class="h-6 shrink-0 px-2 font-mono text-xs"
+          :aria-label="`confirm deleting ${e.name}`"
+          @click="askDelete(e.name)"
+          @blur="confirming = null"
+          @keydown.esc="confirming = null"
+        >
+          Delete{{ e.dir ? ' folder' : '' }}?
+        </Button>
+        <Button
+          v-else
+          variant="ghost"
+          size="icon"
+          class="size-6 shrink-0 text-muted-foreground hover:text-destructive"
+          :aria-label="`delete ${e.name}`"
+          :disabled="deleting === e.name || !connected"
+          @click="askDelete(e.name)"
+        >
+          <Trash2 class="size-3.5" aria-hidden="true" />
+        </Button>
       </li>
     </ul>
 

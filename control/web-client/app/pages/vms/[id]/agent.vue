@@ -164,6 +164,7 @@ useHead(() => ({ title: `dummie — agent · ${title.value}` }))
               :list="sock.list"
               :upload="sock.upload"
               :read-raw="sock.readRaw"
+              :remove="sock.remove"
             />
           </div>
 

@@ -267,6 +267,10 @@ export function useAgentSocket(vmId: () => string) {
     return { path: m.path as string, entries: m.entries ?? [] }
   }
 
+  async function remove(path: string) {
+    await request({ t: 'rm', path })
+  }
+
   function watch(cwd: string) {
     if (cwd === watching) return
     watching = cwd
@@ -286,7 +290,7 @@ export function useAgentSocket(vmId: () => string) {
     ws = null
   }
 
-  return { phase, error, hello, sessions, diff, connect, close, request, prompt, abort, models, setModel, rename, upload, readFile, readRaw, writeFile, list, watch, on }
+  return { phase, error, hello, sessions, diff, connect, close, request, prompt, abort, models, setModel, rename, upload, readFile, readRaw, writeFile, list, remove, watch, on }
 }
 
 function fromBase64(s: string): Uint8Array<ArrayBuffer> {

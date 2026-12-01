@@ -454,3 +454,22 @@ func TestStartUploadIntoDest(t *testing.T) {
 		t.Error("a relative dest was accepted")
 	}
 }
+
+func TestRemovePath(t *testing.T) {
+	dir := t.TempDir()
+	d := &daemon{home: dir}
+	if err := os.MkdirAll(filepath.Join(dir, "a", "b"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.removePath("~/a"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "a")); !os.IsNotExist(err) {
+		t.Errorf("the tree survived: %v", err)
+	}
+	for _, p := range []string{"/", "~", dir + "/", "relative", "~/missing"} {
+		if err := d.removePath(p); err == nil {
+			t.Errorf("%q was accepted", p)
+		}
+	}
+}

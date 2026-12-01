@@ -40,6 +40,21 @@ func (d *daemon) expandHome(p string) string {
 	return p
 }
 
+// removePath deletes a file or a whole tree, but never / or the home directory.
+func (d *daemon) removePath(p string) error {
+	path := filepath.Clean(d.expandHome(p))
+	if !filepath.IsAbs(path) {
+		return fmt.Errorf("%s is not an absolute path", p)
+	}
+	if path == "/" || path == filepath.Clean(d.home) {
+		return fmt.Errorf("refusing to delete %s", path)
+	}
+	if _, err := os.Lstat(path); err != nil {
+		return err
+	}
+	return os.RemoveAll(path)
+}
+
 // resolveIn maps a path relative to root onto disk, refusing anything that
 // leaves root, symlinks included.
 func resolveIn(root, rel string) (string, error) {

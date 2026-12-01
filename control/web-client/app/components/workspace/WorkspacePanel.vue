@@ -26,6 +26,7 @@ const ws = useInjectedAgentWorkspace()
     :list="ws.sock.list"
     :upload="ws.sock.upload"
     :read-raw="ws.sock.readRaw"
+    :remove="ws.sock.remove"
   />
   <div v-else-if="panel === 'network'" class="min-h-0 flex-1 overflow-y-auto p-4">
     <VmDestinations :vm-id="vmId" />

@@ -176,6 +176,8 @@ func (c *client) dispatch(r request) {
 		c.mkdir(r)
 	case "ls":
 		go c.list(r)
+	case "rm":
+		go c.remove(r)
 	case "read_file":
 		go c.readFile(r)
 	case "write_file":
@@ -335,6 +337,14 @@ func (c *client) mkdir(r request) {
 		return
 	}
 	c.send(map[string]any{"t": "ok", "req": r.Req, "path": path})
+}
+
+func (c *client) remove(r request) {
+	if err := c.d.removePath(r.Path); err != nil {
+		c.fail(r, err)
+		return
+	}
+	c.send(map[string]any{"t": "ok", "req": r.Req})
 }
 
 func (c *client) readFile(r request) {
