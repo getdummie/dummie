@@ -25,7 +25,15 @@ const dots = computed(() => {
   }
 })
 
-let drag: { panel: PanelType, mode: 'move' | 'resize', x: number, y: number, orig: GridItem } | null = null
+type Corner = 'nw' | 'ne' | 'sw' | 'se'
+const corners: { corner: Corner, class: string }[] = [
+  { corner: 'nw', class: 'top-0 left-0 cursor-nw-resize border-t-2 border-l-2' },
+  { corner: 'ne', class: 'top-0 right-0 cursor-ne-resize border-t-2 border-r-2' },
+  { corner: 'sw', class: 'bottom-0 left-0 cursor-sw-resize border-b-2 border-l-2' },
+  { corner: 'se', class: 'right-0 bottom-0 cursor-se-resize border-r-2 border-b-2' },
+]
+
+let drag: { panel: PanelType, mode: 'move' | Corner, x: number, y: number, orig: GridItem } | null = null
 
 const clamp = (n: number, lo: number, hi: number) => Math.min(Math.max(n, lo), hi)
 const area = (i: GridItem) => ({ gridColumn: `${i.x + 1} / span ${i.w}`, gridRow: `${i.y + 1} / span ${i.h}` })
@@ -39,7 +47,7 @@ function replace(items: GridItem[], ...next: GridItem[]) {
   return items.map(i => next.find(n => n.panel === i.panel) ?? i)
 }
 
-function start(e: PointerEvent, item: GridItem, mode: 'move' | 'resize') {
+function start(e: PointerEvent, item: GridItem, mode: 'move' | Corner) {
   if (props.readonly || e.button !== 0 || (mode === 'move' && (e.target as HTMLElement).closest('button'))) return
   e.preventDefault()
   ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
@@ -54,8 +62,20 @@ function move(e: PointerEvent) {
   const dy = Math.round((e.clientY - drag.y) / c.h)
   const o = drag.orig
   const base = props.items
-  if (drag.mode === 'resize') {
-    const next = { ...o, w: clamp(o.w + dx, 1, GRID_COLS - o.x), h: clamp(o.h + dy, 1, GRID_ROWS - o.y) }
+  if (drag.mode !== 'move') {
+    const next = { ...o }
+    if (drag.mode.endsWith('w')) {
+      next.x = clamp(o.x + dx, 0, o.x + o.w - 1)
+      next.w = o.x + o.w - next.x
+    } else {
+      next.w = clamp(o.w + dx, 1, GRID_COLS - o.x)
+    }
+    if (drag.mode.startsWith('n')) {
+      next.y = clamp(o.y + dy, 0, o.y + o.h - 1)
+      next.h = o.y + o.h - next.y
+    } else {
+      next.h = clamp(o.h + dy, 1, GRID_ROWS - o.y)
+    }
     if (fits(next, base, o.panel)) draft.value = replace(base, next)
     return
   }
@@ -120,7 +140,7 @@ function remove(panel: PanelType) {
       :aria-label="panels[item.panel].label"
     >
       <header
-        class="flex h-7 shrink-0 touch-none items-center gap-1.5 border-b border-border bg-muted/40 pl-1.5 pr-0.5 font-mono text-xs text-muted-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+        class="flex h-7 shrink-0 touch-none items-center gap-1.5 border-b border-border bg-muted/40 px-3 font-mono text-xs text-muted-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
         :class="!readonly && 'cursor-grab active:cursor-grabbing'"
         :tabindex="readonly ? undefined : 0"
         :aria-label="readonly ? undefined : `${panels[item.panel].label} panel: drag to move, arrow keys move, shift and arrow keys resize`"
@@ -148,10 +168,12 @@ function remove(panel: PanelType) {
         <slot name="panel" :item="item" />
       </div>
       <div
-        v-if="!readonly"
-        class="absolute right-0 bottom-0 z-10 size-3 cursor-se-resize touch-none border-r-2 border-b-2 border-muted-foreground/40 hover:border-foreground"
+        v-for="c in readonly ? [] : corners"
+        :key="c.corner"
+        class="absolute z-10 size-3 touch-none border-muted-foreground/40 hover:border-foreground"
+        :class="c.class"
         aria-hidden="true"
-        @pointerdown="start($event, item, 'resize')"
+        @pointerdown="start($event, item, c.corner)"
         @pointermove="move"
         @pointerup="end"
         @pointercancel="end"
