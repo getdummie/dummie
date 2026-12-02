@@ -121,12 +121,12 @@ const deniedColumns: DataTableColumn[] = [
 
 const targetColumns: DataTableColumn[] = [
   { key: 'destination', label: 'Destination' },
+  { key: 'last_connected', label: 'Last connected' },
+  { key: 'expires', label: 'Expires' },
+  { key: 'ports', label: 'Ports' },
   { key: 'matched', label: 'Matched on' },
   { key: 'transport', label: 'Transport' },
-  { key: 'ports', label: 'Ports' },
   { key: 'note', label: 'Note' },
-  { key: 'expires', label: 'Expires' },
-  { key: 'last_connected', label: 'Last connected', align: 'right' },
   { key: 'actions', label: 'Actions', align: 'right' },
 ]
 
@@ -1136,22 +1136,22 @@ async function removeTarget(t: TargetRecord) {
               </li>
             </ul>
           </TableCell>
-          <TableCell class="font-mono text-xs text-muted-foreground">
-            group · {{ g.entries.length }} {{ g.entries.length === 1 ? 'entry' : 'entries' }}
+          <TableCell class="text-xs whitespace-nowrap text-muted-foreground">
+            <template v-if="!activityAvailable">—</template>
+            <template v-else>{{ lastConnected(g) }}</template>
           </TableCell>
-          <TableCell class="font-mono text-muted-foreground">—</TableCell>
-          <TableCell class="font-mono text-muted-foreground">—</TableCell>
-          <TableCell class="text-muted-foreground">{{ g.description || '—' }}</TableCell>
           <TableCell class="font-mono text-xs">
             <span v-if="!g.expires_at" class="text-muted-foreground">—</span>
             <span v-else :class="timeLeft(g.expires_at) === 'overdue' ? 'text-destructive' : 'text-muted-foreground'">
               {{ timeLeft(g.expires_at) }}
             </span>
           </TableCell>
-          <TableCell class="text-right text-xs whitespace-nowrap text-muted-foreground">
-            <template v-if="!activityAvailable">—</template>
-            <template v-else>{{ lastConnected(g) }}</template>
+          <TableCell class="font-mono text-muted-foreground">—</TableCell>
+          <TableCell class="font-mono text-xs text-muted-foreground">
+            group · {{ g.entries.length }} {{ g.entries.length === 1 ? 'entry' : 'entries' }}
           </TableCell>
+          <TableCell class="font-mono text-muted-foreground">—</TableCell>
+          <TableCell class="text-muted-foreground">{{ g.description || '—' }}</TableCell>
           <TableCell class="text-right">
             <div v-if="timeLeft(g.expires_at) !== 'overdue'" class="flex items-center justify-end gap-1">
               <Tooltip v-if="g.expires_at">
@@ -1200,22 +1200,22 @@ async function removeTarget(t: TargetRecord) {
               </li>
             </ul>
           </TableCell>
-          <TableCell class="font-mono text-xs text-muted-foreground">
-            {{ matchedOn(t) }}
+          <TableCell class="text-xs whitespace-nowrap text-muted-foreground">
+            <template v-if="!activityAvailable">—</template>
+            <template v-else>{{ lastConnected(t) }}</template>
           </TableCell>
-          <TableCell class="font-mono text-muted-foreground">{{ t.transport || '—' }}</TableCell>
-          <TableCell class="font-mono text-muted-foreground">{{ portsLabel(t) }}</TableCell>
-          <TableCell class="text-muted-foreground">{{ t.note || '—' }}</TableCell>
           <TableCell class="font-mono text-xs">
             <span v-if="!t.expires_at" class="text-muted-foreground">—</span>
             <span v-else :class="timeLeft(t.expires_at) === 'overdue' ? 'text-destructive' : 'text-muted-foreground'">
               {{ timeLeft(t.expires_at) }}
             </span>
           </TableCell>
-          <TableCell class="text-right text-xs whitespace-nowrap text-muted-foreground">
-            <template v-if="!activityAvailable">—</template>
-            <template v-else>{{ lastConnected(t) }}</template>
+          <TableCell class="font-mono text-muted-foreground">{{ portsLabel(t) }}</TableCell>
+          <TableCell class="font-mono text-xs text-muted-foreground">
+            {{ matchedOn(t) }}
           </TableCell>
+          <TableCell class="font-mono text-muted-foreground">{{ t.transport || '—' }}</TableCell>
+          <TableCell class="text-muted-foreground">{{ t.note || '—' }}</TableCell>
           <TableCell class="text-right">
             <div v-if="timeLeft(t.expires_at) !== 'overdue'" class="flex items-center justify-end gap-1">
               <Tooltip v-if="t.expires_at">
