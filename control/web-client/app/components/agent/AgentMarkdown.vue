@@ -29,7 +29,8 @@ const html = computed(() => {
 .agent-md :not(pre) > code { font-family: var(--font-mono); font-size: 0.85em; background: var(--muted); border-radius: 4px; padding: 0.1em 0.35em; }
 .agent-md pre { font-family: var(--font-mono); font-size: 0.8rem; background: var(--muted); border: 1px solid var(--border); border-radius: 6px; padding: 0.75em 0.9em; overflow-x: auto; }
 .agent-md table { border-collapse: collapse; display: block; overflow-x: auto; }
-.agent-md th, .agent-md td { border: 1px solid var(--border); padding: 0.3em 0.6em; }
+.agent-md th, .agent-md td { border: 1px solid var(--border); padding: 0.3em 0.6em; overflow-wrap: break-word; }
+.agent-md td code, .agent-md th code { overflow-wrap: anywhere; }
 .agent-md .shiki, .agent-md .shiki span { color: var(--shiki-light); }
 .agent-md .shiki { background-color: var(--shiki-light-bg); }
 .dark .agent-md .shiki, .dark .agent-md .shiki span { color: var(--shiki-dark); }
