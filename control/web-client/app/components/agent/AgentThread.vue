@@ -109,7 +109,7 @@ function argsJSON(b: { arguments?: Record<string, unknown>, partialArgs?: string
 <template>
   <div class="relative flex min-h-0 flex-1 flex-col">
     <div ref="scroller" class="min-h-0 flex-1 overflow-y-auto" @scroll.passive="onScroll">
-      <ol class="mx-auto flex max-w-3xl flex-col gap-5 px-4 py-6">
+      <ol class="flex flex-col gap-5 px-4 py-6" :class="turns.length > 1 && 'md:pr-10'">
         <li v-for="(m, i) in chat.messages" :key="i" :data-msg="i" class="scroll-mt-4">
           <div v-if="m.role === 'user'" class="ml-auto w-fit max-w-[85%] rounded-lg bg-muted px-3 py-2 text-sm">
             <div v-if="userImages(m).length" class="mb-2 flex flex-wrap gap-2">

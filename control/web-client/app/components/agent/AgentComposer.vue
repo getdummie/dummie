@@ -85,7 +85,7 @@ onBeforeUnmount(() => {
 
 <template>
   <form
-    class="mx-auto w-full max-w-3xl px-4 pb-4"
+    class="w-full px-4 pb-4"
     @submit.prevent="send"
     @dragover.prevent="dragging = true"
     @dragleave.prevent="dragging = false"

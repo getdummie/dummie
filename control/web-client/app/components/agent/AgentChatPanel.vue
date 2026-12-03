@@ -13,7 +13,7 @@ const uid = useId()
 
 <template>
   <div class="flex min-h-0 flex-1 flex-col">
-    <div v-if="!ws.activeKey" class="mx-auto mt-10 w-full max-w-3xl px-4">
+    <div v-if="!ws.activeKey" class="mt-10 w-full px-4">
       <p :id="`${uid}-harness`" class="eyebrow mb-2 text-muted-foreground">agent</p>
       <Tabs :model-value="ws.harness" class="mb-6" @update:model-value="ws.pickHarness(String($event))">
         <TabsList class="h-auto flex-wrap justify-start" :aria-labelledby="`${uid}-harness`">
@@ -53,7 +53,7 @@ const uid = useId()
     <AgentThread v-if="ws.activeKey" :chat="ws.chat" />
     <div v-else class="flex-1" />
 
-    <p v-if="ws.actionError" class="mx-auto w-full max-w-3xl px-4 pb-2 font-mono text-xs text-destructive" role="alert">
+    <p v-if="ws.actionError" class="w-full px-4 pb-2 font-mono text-xs text-destructive" role="alert">
       {{ ws.actionError }}
     </p>
     <AgentComposer
