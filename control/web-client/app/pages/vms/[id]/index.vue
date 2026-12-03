@@ -3,6 +3,7 @@ import { ArrowLeft, Check, ChevronDown, Copy, Download, ExternalLink, Eye, EyeOf
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { useLocalStorage } from '@vueuse/core'
 import {
   Command,
@@ -719,6 +720,7 @@ interface CustomDomain {
 
 const domains = ref<CustomDomain[]>([])
 const domainLimit = ref(5)
+const domainOpen = ref(false)
 const domainReused = ref<string[]>([])
 const domainInput = ref('')
 const domainBusy = ref<string | null>(null)
@@ -1580,14 +1582,7 @@ async function removeDomain(d: CustomDomain) {
         </div>
       </section>
 
-      <VmIntegrations
-        :vm-id="id"
-        :vm-name="vm.name || vm.vm_id"
-        :domain="sshDomain"
-        :shared="vm.shared"
-      />
-
-      <section aria-labelledby="domain-heading" class="mt-4 rounded-lg border border-border p-4">
+      <Collapsible v-model:open="domainOpen" as="section" aria-labelledby="domain-heading" class="mt-4 rounded-lg border border-border p-4">
         <div class="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 id="domain-heading" class="text-sm font-semibold">Deploy to your domain</h2>
@@ -1603,159 +1598,175 @@ async function removeDomain(d: CustomDomain) {
               <span v-else class="font-mono text-foreground">{{ vm.name }}</span>.
             </p>
           </div>
-          <span v-if="domains.length" class="font-mono text-xs text-muted-foreground">
-            {{ domains.length }} / {{ domainLimit }}
-          </span>
+          <div class="flex items-center gap-3">
+            <span v-if="domains.length" class="font-mono text-xs text-muted-foreground">
+              {{ domains.length }} / {{ domainLimit }}
+            </span>
+            <CollapsibleTrigger as-child>
+              <Button variant="ghost" size="icon" class="size-7" :aria-label="domainOpen ? 'Collapse domains' : 'Expand domains'">
+                <ChevronDown class="size-4 transition-transform" :class="domainOpen && 'rotate-180'" aria-hidden="true" />
+              </Button>
+            </CollapsibleTrigger>
+          </div>
         </div>
 
-        <Alert v-if="domainError" variant="destructive" class="mt-3">
-          <AlertDescription>{{ domainError }}</AlertDescription>
-        </Alert>
+        <CollapsibleContent>
+          <Alert v-if="domainError" variant="destructive" class="mt-3">
+            <AlertDescription>{{ domainError }}</AlertDescription>
+          </Alert>
 
-        <ul v-if="domains.length" class="mt-3 space-y-3">
-          <li v-for="d in domains" :key="d.domain" class="rounded-md border border-border p-3">
-            <div class="flex flex-wrap items-start justify-between gap-2">
-              <dl class="grid min-w-0 flex-1 gap-x-6 gap-y-3 sm:grid-cols-2">
-                <div class="min-w-0">
-                  <dt class="eyebrow text-muted-foreground">Domain</dt>
-                  <dd class="mt-1 font-mono text-sm font-semibold break-all">
-                    <a
-                      v-if="d.url"
-                      :href="d.url"
-                      target="_blank"
-                      rel="noopener"
-                      class="inline-flex items-center gap-1.5 underline-offset-4 hover:underline"
-                    >
-                      {{ d.domain }}
-                      <ExternalLink class="size-3.5" aria-hidden="true" />
-                    </a>
-                    <span v-else>{{ d.domain }}</span>
-                  </dd>
-                </div>
-                <div v-if="d.cert_not_after">
-                  <dt class="eyebrow text-muted-foreground">Certificate valid until</dt>
-                  <dd class="mt-1 text-sm text-muted-foreground">{{ fmtDate(d.cert_not_after) }}</dd>
-                </div>
-              </dl>
-              <Badge :variant="domainStatusVariant[d.status]" class="font-mono text-xs">
-                {{ domainStatusLabel[d.status] }}
-              </Badge>
-            </div>
+          <ul v-if="domains.length" class="mt-3 space-y-3">
+            <li v-for="d in domains" :key="d.domain" class="rounded-md border border-border p-3">
+              <div class="flex flex-wrap items-start justify-between gap-2">
+                <dl class="grid min-w-0 flex-1 gap-x-6 gap-y-3 sm:grid-cols-2">
+                  <div class="min-w-0">
+                    <dt class="eyebrow text-muted-foreground">Domain</dt>
+                    <dd class="mt-1 font-mono text-sm font-semibold break-all">
+                      <a
+                        v-if="d.url"
+                        :href="d.url"
+                        target="_blank"
+                        rel="noopener"
+                        class="inline-flex items-center gap-1.5 underline-offset-4 hover:underline"
+                      >
+                        {{ d.domain }}
+                        <ExternalLink class="size-3.5" aria-hidden="true" />
+                      </a>
+                      <span v-else>{{ d.domain }}</span>
+                    </dd>
+                  </div>
+                  <div v-if="d.cert_not_after">
+                    <dt class="eyebrow text-muted-foreground">Certificate valid until</dt>
+                    <dd class="mt-1 text-sm text-muted-foreground">{{ fmtDate(d.cert_not_after) }}</dd>
+                  </div>
+                </dl>
+                <Badge :variant="domainStatusVariant[d.status]" class="font-mono text-xs">
+                  {{ domainStatusLabel[d.status] }}
+                </Badge>
+              </div>
 
-            <div class="mt-3 rounded-md border border-border bg-muted/40 p-3">
-              <p v-if="domainReused.includes(d.domain)" class="text-xs text-muted-foreground">
-                You already had a certificate for this name and it has not expired, so it was reused —
-                nothing has to be issued. Point the CNAME at the target below and the name is live.
-              </p>
-              <p v-else-if="d.status !== 'active'" class="text-xs text-muted-foreground">
-                Add this record
-                <template v-if="d.zone">
-                  to <span class="font-mono font-semibold text-foreground">{{ d.zone }}</span>
-                </template>
-                at your DNS provider, then confirm below.
-              </p>
-              <p v-else class="text-xs text-muted-foreground">
-                This name is live. Its CNAME has to keep pointing here, or it stops resolving to this VM.
-              </p>
-              <dl class="mt-3 grid gap-x-6 gap-y-2 sm:grid-cols-3">
-                <div>
-                  <dt class="eyebrow text-muted-foreground">Type</dt>
-                  <dd class="mt-1 font-mono text-sm">CNAME</dd>
-                </div>
-                <div class="min-w-0">
-                  <dt class="eyebrow text-muted-foreground">Name</dt>
+              <div class="mt-3 rounded-md border border-border bg-muted/40 p-3">
+                <p v-if="domainReused.includes(d.domain)" class="text-xs text-muted-foreground">
+                  You already had a certificate for this name and it has not expired, so it was reused —
+                  nothing has to be issued. Point the CNAME at the target below and the name is live.
+                </p>
+                <p v-else-if="d.status !== 'active'" class="text-xs text-muted-foreground">
+                  Add this record
                   <template v-if="d.zone">
+                    to <span class="font-mono font-semibold text-foreground">{{ d.zone }}</span>
+                  </template>
+                  at your DNS provider, then confirm below.
+                </p>
+                <p v-else class="text-xs text-muted-foreground">
+                  This name is live. Its CNAME has to keep pointing here, or it stops resolving to this VM.
+                </p>
+                <dl class="mt-3 grid gap-x-6 gap-y-2 sm:grid-cols-3">
+                  <div>
+                    <dt class="eyebrow text-muted-foreground">Type</dt>
+                    <dd class="mt-1 font-mono text-sm">CNAME</dd>
+                  </div>
+                  <div class="min-w-0">
+                    <dt class="eyebrow text-muted-foreground">Name</dt>
+                    <template v-if="d.zone">
+                      <dd class="mt-1 flex min-w-0 items-center gap-1 font-mono text-sm">
+                        <span class="break-all">{{ d.cname_host }}</span>
+                        <Button
+                          variant="ghost"
+                          size="icon-xs"
+                          class="shrink-0"
+                          aria-label="Copy the name to the clipboard"
+                          @click="copyDomainRecord(d, 'name', d.cname_host)"
+                        >
+                          <component :is="isCopied(d, 'name') ? Check : Copy" aria-hidden="true" />
+                        </Button>
+                      </dd>
+                      <dd v-if="d.cname_host === '@'" class="mt-1 text-xs text-muted-foreground">
+                        <span class="font-mono">@</span> is the root of
+                        <span class="font-mono">{{ d.zone }}</span>. Most providers flatten a CNAME there
+                        (or offer ALIAS/ANAME), which works; turn off any CDN proxying. If yours offers
+                        neither, use a subdomain like <span class="font-mono">www</span>.
+                      </dd>
+                    </template>
+                    <dd v-else class="mt-1 font-mono text-sm break-all">{{ d.cname_name }}</dd>
+                  </div>
+                  <div class="min-w-0">
+                    <dt class="eyebrow text-muted-foreground">Value</dt>
                     <dd class="mt-1 flex min-w-0 items-center gap-1 font-mono text-sm">
-                      <span class="break-all">{{ d.cname_host }}</span>
+                      <span class="break-all">{{ d.cname_target || '—' }}</span>
                       <Button
+                        v-if="d.cname_target"
                         variant="ghost"
                         size="icon-xs"
                         class="shrink-0"
-                        aria-label="Copy the name to the clipboard"
-                        @click="copyDomainRecord(d, 'name', d.cname_host)"
+                        aria-label="Copy the value to the clipboard"
+                        @click="copyDomainRecord(d, 'value', d.cname_target)"
                       >
-                        <component :is="isCopied(d, 'name') ? Check : Copy" aria-hidden="true" />
+                        <component :is="isCopied(d, 'value') ? Check : Copy" aria-hidden="true" />
                       </Button>
                     </dd>
-                    <dd v-if="d.cname_host === '@'" class="mt-1 text-xs text-muted-foreground">
-                      <span class="font-mono">@</span> is the root of
-                      <span class="font-mono">{{ d.zone }}</span>. Most providers flatten a CNAME there
-                      (or offer ALIAS/ANAME), which works; turn off any CDN proxying. If yours offers
-                      neither, use a subdomain like <span class="font-mono">www</span>.
-                    </dd>
-                  </template>
-                  <dd v-else class="mt-1 font-mono text-sm break-all">{{ d.cname_name }}</dd>
-                </div>
-                <div class="min-w-0">
-                  <dt class="eyebrow text-muted-foreground">Value</dt>
-                  <dd class="mt-1 flex min-w-0 items-center gap-1 font-mono text-sm">
-                    <span class="break-all">{{ d.cname_target || '—' }}</span>
-                    <Button
-                      v-if="d.cname_target"
-                      variant="ghost"
-                      size="icon-xs"
-                      class="shrink-0"
-                      aria-label="Copy the value to the clipboard"
-                      @click="copyDomainRecord(d, 'value', d.cname_target)"
-                    >
-                      <component :is="isCopied(d, 'value') ? Check : Copy" aria-hidden="true" />
-                    </Button>
-                  </dd>
-                </div>
-              </dl>
+                  </div>
+                </dl>
+              </div>
+
+              <p v-if="d.last_error" class="mt-3 text-xs text-destructive">{{ d.last_error }}</p>
+              <p v-else-if="isSettling(d)" class="mt-3 text-xs text-muted-foreground">
+                Processing. This page keeps checking; a certificate usually lands within a minute of the
+                CNAME being visible.
+              </p>
+
+              <div class="mt-3 flex flex-wrap items-center gap-2">
+                <Button
+                  v-if="d.status !== 'active'"
+                  size="sm"
+                  :disabled="domainBusy !== null || isSettling(d)"
+                  @click="verifyDomain(d)"
+                >
+                  <RefreshCw class="size-4" :class="{ 'animate-spin': isSettling(d) }" aria-hidden="true" />
+                  {{ isSettling(d) ? 'Checking…' : 'I have added the CNAME' }}
+                </Button>
+                <Button variant="outline" size="sm" :disabled="domainBusy !== null" @click="removeDomain(d)">
+                  <Trash2 class="size-4" aria-hidden="true" />
+                  Remove
+                </Button>
+              </div>
+            </li>
+          </ul>
+          <span role="status" aria-live="polite" class="sr-only">
+            {{ domainCopied ? `Record ${domainCopied.field} copied to clipboard` : '' }}
+          </span>
+
+          <form
+            v-if="domains.length < domainLimit"
+            class="mt-3 flex flex-wrap items-end gap-2"
+            @submit.prevent="saveDomain"
+          >
+            <div class="min-w-0 flex-1">
+              <Input
+                id="custom-domain"
+                aria-label="Domain"
+                v-model="domainInput"
+                class="font-mono"
+                placeholder="www.example.com"
+                autocomplete="off"
+                spellcheck="false"
+              />
             </div>
+            <Button type="submit" size="sm" :disabled="domainBusy !== null || !domainInput.trim()">
+              {{ domainBusy === '' ? 'Saving…' : 'Add' }}
+            </Button>
+          </form>
+          <p v-else class="mt-3 text-xs text-muted-foreground">
+            This VM is at its limit of {{ domainLimit }} domains. Remove one to add another.
+          </p>
+        </CollapsibleContent>
+      </Collapsible>
 
-            <p v-if="d.last_error" class="mt-3 text-xs text-destructive">{{ d.last_error }}</p>
-            <p v-else-if="isSettling(d)" class="mt-3 text-xs text-muted-foreground">
-              Processing. This page keeps checking; a certificate usually lands within a minute of the
-              CNAME being visible.
-            </p>
-
-            <div class="mt-3 flex flex-wrap items-center gap-2">
-              <Button
-                v-if="d.status !== 'active'"
-                size="sm"
-                :disabled="domainBusy !== null || isSettling(d)"
-                @click="verifyDomain(d)"
-              >
-                <RefreshCw class="size-4" :class="{ 'animate-spin': isSettling(d) }" aria-hidden="true" />
-                {{ isSettling(d) ? 'Checking…' : 'I have added the CNAME' }}
-              </Button>
-              <Button variant="outline" size="sm" :disabled="domainBusy !== null" @click="removeDomain(d)">
-                <Trash2 class="size-4" aria-hidden="true" />
-                Remove
-              </Button>
-            </div>
-          </li>
-        </ul>
-        <span role="status" aria-live="polite" class="sr-only">
-          {{ domainCopied ? `Record ${domainCopied.field} copied to clipboard` : '' }}
-        </span>
-
-        <form
-          v-if="domains.length < domainLimit"
-          class="mt-3 flex flex-wrap items-end gap-2"
-          @submit.prevent="saveDomain"
-        >
-          <div class="min-w-0 flex-1">
-            <Input
-              id="custom-domain"
-              aria-label="Domain"
-              v-model="domainInput"
-              class="font-mono"
-              placeholder="www.example.com"
-              autocomplete="off"
-              spellcheck="false"
-            />
-          </div>
-          <Button type="submit" size="sm" :disabled="domainBusy !== null || !domainInput.trim()">
-            {{ domainBusy === '' ? 'Saving…' : 'Add' }}
-          </Button>
-        </form>
-        <p v-else class="mt-3 text-xs text-muted-foreground">
-          This VM is at its limit of {{ domainLimit }} domains. Remove one to add another.
-        </p>
-      </section>
+      <VmIntegrations
+        :vm-id="id"
+        :vm-name="vm.name || vm.vm_id"
+        :domain="sshDomain"
+        :shared="vm.shared"
+      />
 
       <VmDestinations class="mt-4" :vm-id="id" />
 
