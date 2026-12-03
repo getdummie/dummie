@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { ChevronRight, LoaderCircle, TriangleAlert } from '@lucide/vue'
+import { Check, ChevronRight, Copy, LoaderCircle, TriangleAlert } from '@lucide/vue'
+import { toast } from 'vue-sonner'
+import { Button } from '@/components/ui/button'
 import AgentMarkdown from '@/components/agent/AgentMarkdown.vue'
 import { blocks, toolSummary, userImages, userText, type ChatState } from '@/lib/agentChat'
 
@@ -42,6 +44,44 @@ function updateCurrent() {
     if (top !== undefined && top <= mark) at = t.i
   }
   current.value = at
+}
+
+// Each response ends at its last assistant message, which carries the copy button.
+const responseEnds = computed(() => {
+  const ends = new Map<number, string>()
+  const msgs = props.chat.messages
+  let last = -1
+  let parts: string[] = []
+  const close = (done: boolean) => {
+    const text = parts.join('\n\n').trim()
+    if (last >= 0 && text && done) ends.set(last, text)
+    last = -1
+    parts = []
+  }
+  msgs.forEach((m, i) => {
+    if (m.role === 'user') close(true)
+    if (m.role !== 'assistant') return
+    last = i
+    for (const b of blocks(m.content)) if (b.type === 'text' && b.text.trim()) parts.push(b.text.trim())
+  })
+  const tail = msgs[msgs.length - 1]
+  close(!props.chat.busy && tail?.stopReason !== 'pending')
+  return ends
+})
+
+const copied = ref<number | null>(null)
+let copiedTimer: ReturnType<typeof setTimeout> | undefined
+
+async function copyResponse(i: number) {
+  try {
+    await navigator.clipboard.writeText(responseEnds.value.get(i) ?? '')
+    copied.value = i
+    clearTimeout(copiedTimer)
+    copiedTimer = setTimeout(() => (copied.value = null), 1500)
+  }
+  catch {
+    toast.error('Could not copy to the clipboard')
+  }
 }
 
 function jump(i: number) {
@@ -126,6 +166,17 @@ function argsJSON(b: { arguments?: Record<string, unknown>, partialArgs?: string
             <p v-if="m.stopReason === 'error' || m.stopReason === 'aborted'" class="font-mono text-xs text-destructive">
               {{ m.stopReason === 'aborted' ? 'stopped' : (m.errorMessage || 'the model returned an error') }}
             </p>
+
+            <Button
+              v-if="responseEnds.has(i)"
+              variant="ghost"
+              size="icon"
+              class="-ml-1.5 size-7 text-muted-foreground"
+              :aria-label="copied === i ? 'copied' : 'copy the response as markdown'"
+              @click="copyResponse(i)"
+            >
+              <component :is="copied === i ? Check : Copy" class="size-3.5" aria-hidden="true" />
+            </Button>
           </div>
 
           <div v-else-if="m.role === 'bashExecution'" class="rounded-md border border-border font-mono text-xs">
