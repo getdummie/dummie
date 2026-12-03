@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { GripVertical, X } from '@lucide/vue'
+import { GripVertical, Maximize2, Minimize2, X } from '@lucide/vue'
 import { useElementSize } from '@vueuse/core'
 import { Button } from '@/components/ui/button'
 import { fits, GRID_COLS, GRID_ROWS, panels, type GridItem, type PanelType } from '@/lib/workspace'
@@ -11,6 +11,8 @@ const GAP = 6
 const gridEl = useTemplateRef<HTMLElement>('grid')
 const draft = ref<GridItem[] | null>(null)
 const shown = computed(() => draft.value ?? props.items)
+const maximized = ref<PanelType | null>(null)
+const zoomed = computed(() => (props.items.some(i => i.panel === maximized.value) ? maximized.value : null))
 
 // One dot per cell corner, centred in the gaps between cells.
 const { width, height } = useElementSize(gridEl)
@@ -36,7 +38,13 @@ const corners: { corner: Corner, class: string }[] = [
 let drag: { panel: PanelType, mode: 'move' | Corner, x: number, y: number, orig: GridItem } | null = null
 
 const clamp = (n: number, lo: number, hi: number) => Math.min(Math.max(n, lo), hi)
-const area = (i: GridItem) => ({ gridColumn: `${i.x + 1} / span ${i.w}`, gridRow: `${i.y + 1} / span ${i.h}` })
+const area = (i: GridItem) => i.panel === zoomed.value
+  ? { gridColumn: '1 / -1', gridRow: '1 / -1' }
+  : { gridColumn: `${i.x + 1} / span ${i.w}`, gridRow: `${i.y + 1} / span ${i.h}` }
+
+function toggleMax(panel: PanelType) {
+  maximized.value = zoomed.value === panel ? null : panel
+}
 
 function cell() {
   const r = gridEl.value!.getBoundingClientRect()
@@ -48,7 +56,7 @@ function replace(items: GridItem[], ...next: GridItem[]) {
 }
 
 function start(e: PointerEvent, item: GridItem, mode: 'move' | Corner) {
-  if (props.readonly || e.button !== 0 || (mode === 'move' && (e.target as HTMLElement).closest('button'))) return
+  if (props.readonly || zoomed.value || e.button !== 0 || (mode === 'move' && (e.target as HTMLElement).closest('button'))) return
   e.preventDefault()
   ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
   drag = { panel: item.panel, mode, x: e.clientX, y: e.clientY, orig: { ...item } }
@@ -104,7 +112,7 @@ function end() {
 }
 
 function nudge(e: KeyboardEvent, item: GridItem) {
-  if (props.readonly) return
+  if (props.readonly || zoomed.value) return
   const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]
   if (!d) return
   e.preventDefault()
@@ -133,6 +141,7 @@ function remove(panel: PanelType) {
   >
     <section
       v-for="item in shown"
+      v-show="!zoomed || zoomed === item.panel"
       :key="item.panel"
       :style="area(item)"
       class="relative flex min-h-0 min-w-0 flex-col overflow-hidden rounded-md border border-border bg-background"
@@ -141,9 +150,9 @@ function remove(panel: PanelType) {
     >
       <header
         class="flex h-7 shrink-0 touch-none items-center gap-1.5 border-b border-border bg-muted/40 px-3 font-mono text-xs text-muted-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
-        :class="!readonly && 'cursor-grab active:cursor-grabbing'"
-        :tabindex="readonly ? undefined : 0"
-        :aria-label="readonly ? undefined : `${panels[item.panel].label} panel: drag to move, arrow keys move, shift and arrow keys resize`"
+        :class="!readonly && !zoomed && 'cursor-grab active:cursor-grabbing'"
+        :tabindex="readonly || zoomed ? undefined : 0"
+        :aria-label="readonly || zoomed ? undefined : `${panels[item.panel].label} panel: drag to move, arrow keys move, shift and arrow keys resize`"
         @pointerdown="start($event, item, 'move')"
         @pointermove="move"
         @pointerup="end"
@@ -154,10 +163,19 @@ function remove(panel: PanelType) {
         <component :is="panels[item.panel].icon" class="size-3.5 shrink-0" aria-hidden="true" />
         <span class="truncate">{{ panels[item.panel].label }}</span>
         <Button
-          v-if="!readonly"
           variant="ghost"
           size="icon"
           class="ml-auto size-6"
+          :aria-label="`${zoomed ? 'restore' : 'maximize'} the ${panels[item.panel].label} panel`"
+          @click="toggleMax(item.panel)"
+        >
+          <component :is="zoomed ? Minimize2 : Maximize2" class="size-3.5" aria-hidden="true" />
+        </Button>
+        <Button
+          v-if="!readonly && !zoomed"
+          variant="ghost"
+          size="icon"
+          class="size-6"
           :aria-label="`remove the ${panels[item.panel].label} panel`"
           @click="remove(item.panel)"
         >
@@ -168,7 +186,7 @@ function remove(panel: PanelType) {
         <slot name="panel" :item="item" />
       </div>
       <div
-        v-for="c in readonly ? [] : corners"
+        v-for="c in readonly || zoomed ? [] : corners"
         :key="c.corner"
         class="absolute z-10 size-3 touch-none border-muted-foreground/40 hover:border-foreground"
         :class="c.class"
