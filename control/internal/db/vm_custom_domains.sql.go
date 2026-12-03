@@ -261,7 +261,8 @@ JOIN vm_custom_domains cd ON cd.vm_id = v.id
 WHERE cd.domain = $1
   AND cd.status = 'active'
   AND v.status <> 'gone'
-  AND ($2::boolean OR v.created_by = $3)
+  AND ($2::boolean OR v.created_by = $3
+       OR EXISTS (SELECT 1 FROM vm_shares s WHERE s.vm_id = v.id AND s.user_id = $3))
 `
 
 type GetVMForOwnerByCustomDomainParams struct {

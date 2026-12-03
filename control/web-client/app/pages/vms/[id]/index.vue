@@ -62,6 +62,8 @@ interface VM {
   started_at: string
   reported_at: string
   expires_at: string
+  shared: boolean
+  created_by_username: string
 }
 
 const route = useRoute()
@@ -200,7 +202,7 @@ onMounted(async () => {
 
 const movable = computed(() => {
   const v = vm.value
-  return fsxEnabled.value && !!v && v.disk_backend === 'local' && v.status === 'stopped' && !v.disk_moving
+  return fsxEnabled.value && !!v && !v.shared && v.disk_backend === 'local' && v.status === 'stopped' && !v.disk_moving
 })
 const moveOpen = ref(false)
 const moving = ref(false)
@@ -567,7 +569,7 @@ const hostsError = ref<string | null>(null)
 const hostOffline = computed(() => !!vm.value && !vm.value.host_online)
 const hostMovable = computed(() => {
   const v = vm.value
-  if (v?.disk_backend !== 'fsx') return false
+  if (v?.disk_backend !== 'fsx' || v.shared) return false
   return v.status === 'stopped' || (hostOffline.value && v.status === 'running')
 })
 const hostLabel = computed(() => {
@@ -945,6 +947,9 @@ async function removeDomain(d: CustomDomain) {
                           The VM gets a new address on the new host, and its URL follows that host's
                           domain, so any custom domain's CNAME may need updating.
                         </template>
+                        <template v-else-if="vm.shared">
+                          Only the owner can move this VM to another host.
+                        </template>
                         <template v-else-if="!hostMovable">
                           Only a VM whose disk is on FSx can change host, and only once it is stopped
                           while its host is online.
@@ -1032,7 +1037,7 @@ async function removeDomain(d: CustomDomain) {
               @update:model-value="togglePower"
             />
           </div>
-          <Dialog v-model:open="recipeOpen">
+          <Dialog v-if="!vm.shared" v-model:open="recipeOpen">
             <Button variant="outline" size="sm" class="font-mono text-xs" @click="openRecipe">
               <ScrollText class="size-4" aria-hidden="true" />
               Save as recipe
@@ -1095,6 +1100,7 @@ async function removeDomain(d: CustomDomain) {
             </DialogContent>
           </Dialog>
           <Button
+            v-if="!vm.shared"
             variant="outline"
             size="sm"
             class="font-mono text-xs text-destructive hover:text-destructive"
@@ -1578,6 +1584,7 @@ async function removeDomain(d: CustomDomain) {
         :vm-id="id"
         :vm-name="vm.name || vm.vm_id"
         :domain="sshDomain"
+        :shared="vm.shared"
       />
 
       <section aria-labelledby="domain-heading" class="mt-4 rounded-lg border border-border p-4">
@@ -1751,6 +1758,13 @@ async function removeDomain(d: CustomDomain) {
       </section>
 
       <VmDestinations class="mt-4" :vm-id="id" />
+
+      <VmSharing
+        :vm-id="id"
+        :vm-name="vm.name || vm.vm_id"
+        :owner="vm.created_by_username"
+        :shared="vm.shared"
+      />
 
       <dl class="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-xs text-muted-foreground">
         <div class="flex gap-1.5">

@@ -113,7 +113,7 @@ type customDomainsDTO struct {
 // @Failure     404 {object} apiError
 // @Router      /vms/{id}/domain [get]
 func (h *UserHandler) ListCustomDomains(c *echo.Context) error {
-	vm, err := h.ownedVM(c)
+	vm, err := h.accessibleVM(c)
 	if err != nil {
 		return err
 	}
@@ -153,7 +153,7 @@ type customDomainReq struct {
 // @Failure     409 {object} apiError "the host has no domain, the vm is at its limit, or the name is already claimed by another vm"
 // @Router      /vms/{id}/domain [post]
 func (h *UserHandler) AddCustomDomain(c *echo.Context) error {
-	vm, err := h.ownedVM(c)
+	vm, err := h.accessibleVM(c)
 	if err != nil {
 		return err
 	}
@@ -215,7 +215,7 @@ func (h *UserHandler) AddCustomDomain(c *echo.Context) error {
 // @Failure     409 {object} apiError "a check is already running"
 // @Router      /vms/{id}/domain/{domain}/verify [post]
 func (h *UserHandler) VerifyCustomDomain(c *echo.Context) error {
-	vm, err := h.ownedVM(c)
+	vm, err := h.accessibleVM(c)
 	if err != nil {
 		return err
 	}
@@ -255,7 +255,7 @@ func (h *UserHandler) VerifyCustomDomain(c *echo.Context) error {
 // @Failure     404 {object} apiError
 // @Router      /vms/{id}/domain/{domain} [delete]
 func (h *UserHandler) DeleteCustomDomain(c *echo.Context) error {
-	vm, err := h.ownedVM(c)
+	vm, err := h.accessibleVM(c)
 	if err != nil {
 		return err
 	}

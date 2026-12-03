@@ -143,7 +143,8 @@ JOIN vm_custom_domains cd ON cd.vm_id = v.id
 WHERE cd.domain = sqlc.arg(domain)
   AND cd.status = 'active'
   AND v.status <> 'gone'
-  AND (sqlc.arg(is_admin)::boolean OR v.created_by = sqlc.arg(owner_id));
+  AND (sqlc.arg(is_admin)::boolean OR v.created_by = sqlc.arg(owner_id)
+       OR EXISTS (SELECT 1 FROM vm_shares s WHERE s.vm_id = v.id AND s.user_id = sqlc.arg(owner_id)));
 
 -- name: ListCustomDomainsDueForRenewal :many
 SELECT * FROM vm_custom_domains

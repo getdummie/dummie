@@ -14,6 +14,8 @@ interface DashboardVM {
   cpus: number
   memory_mib: number
   url: string
+  shared: boolean
+  created_by_username: string
 }
 
 const { user, authFetch } = useAuth()
@@ -105,8 +107,9 @@ function fmtMiB(mib: number) {
         <div class="flex items-center justify-between gap-3 px-3 py-2.5">
           <div class="min-w-0">
             <p class="truncate font-mono text-sm font-medium">{{ vm.name }}</p>
-            <p class="font-mono text-[11px] text-muted-foreground">
-              {{ vm.cpus }} vCPU · {{ fmtMiB(vm.memory_mib) }}
+            <p class="truncate font-mono text-[11px] text-muted-foreground">
+              {{ vm.cpus }} vCPU · {{ fmtMiB(vm.memory_mib) }}<template v-if="vm.shared">
+                · shared by {{ vm.created_by_username || 'a deleted user' }}</template>
             </p>
           </div>
           <span class="flex shrink-0 items-center gap-1.5 font-mono text-[11px] text-muted-foreground">

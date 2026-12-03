@@ -360,6 +360,12 @@ func runEchoServer(ctx context.Context, host string, port int, web fs.FS, pool *
 	vms.POST("/:id/groups", userH.AttachGroup)
 	vms.PUT("/:id/groups/:group_id", userH.UpdateGroupTTL)
 	vms.DELETE("/:id/groups/:group_id", userH.DetachGroup)
+	vms.GET("/:id/shares", userH.ListVMShares)
+	vms.POST("/:id/shares", userH.AddVMShare)
+	vms.DELETE("/:id/shares/:user_id", userH.DeleteVMShare)
+
+	users := api.Group("/users", userJWT(cfg, q), auditMW(q))
+	users.GET("/search", userH.SearchUsers)
 
 	groups := api.Group("/destination-groups", userJWT(cfg, q), auditMW(q))
 	groups.GET("", userH.ListDestinationGroups)

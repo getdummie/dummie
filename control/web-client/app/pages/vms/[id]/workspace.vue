@@ -27,6 +27,8 @@ const { authFetch } = useAuth()
 
 const current = ref<WorkspaceLayout | null>(null)
 const layouts = ref<WorkspaceLayout[]>([])
+const shared = ref(false)
+const locked = computed(() => shared.value || !!current.value?.builtin)
 const loadError = ref<string | null>(null)
 const items = computed(() => current.value?.layout.items ?? [])
 const ordered = computed(() => readingOrder(items.value))
@@ -36,7 +38,7 @@ const shownTab = computed(() => (items.value.some(i => i.panel === mobileTab.val
 
 function reveal(view: AgentView) {
   if (!items.value.some(i => i.panel === view)) {
-    toast(`The ${view} panel is not in this layout`, { action: { label: 'Add it', onClick: () => addPanelType(view) } })
+    toast(`The ${view} panel is not in this layout`, shared.value ? undefined : { action: { label: 'Add it', onClick: () => addPanelType(view) } })
     return
   }
   if (!wide.value) mobileTab.value = view
@@ -69,8 +71,13 @@ async function loadLayouts() {
 async function load() {
   loadError.value = null
   try {
-    current.value = await api<WorkspaceLayout>(`/vms/${id.value}/workspace`)
-    await loadLayouts()
+    const [layout, vm] = await Promise.all([
+      api<WorkspaceLayout>(`/vms/${id.value}/workspace`),
+      api<{ shared: boolean }>(`/vms/${id.value}`),
+    ])
+    current.value = layout
+    shared.value = vm.shared
+    if (!shared.value) await loadLayouts()
   }
   catch (e) {
     loadError.value = e instanceof Error ? e.message : 'Could not load the workspace layout'
@@ -103,7 +110,7 @@ async function flush() {
 }
 
 function setItems(next: GridItem[]) {
-  if (!current.value || current.value.builtin) return
+  if (!current.value || locked.value) return
   current.value = { ...current.value, layout: { items: next } }
   if (saveTimer) clearTimeout(saveTimer)
   saveTimer = setTimeout(save, 500)
@@ -112,6 +119,7 @@ function setItems(next: GridItem[]) {
 onBeforeUnmount(() => void flush())
 
 function addPanelType(panel: PanelType) {
+  if (shared.value) return
   if (current.value?.builtin) {
     askName('duplicate')
     return
@@ -233,7 +241,14 @@ async function deleteLayout() {
       <h1 class="min-w-0 flex-1 truncate font-mono text-sm font-semibold">{{ title }}</h1>
 
       <div class="flex items-center gap-2">
-        <Popover v-model:open="layoutOpen">
+        <span
+          v-if="shared"
+          class="inline-flex h-7 max-w-48 items-center gap-1.5 rounded-md border border-border px-2.5 font-mono text-xs text-muted-foreground"
+        >
+          <Lock class="size-3.5 shrink-0" aria-hidden="true" />
+          <span class="truncate">{{ current?.name ?? 'layout' }}</span>
+        </span>
+        <Popover v-else v-model:open="layoutOpen">
           <PopoverTrigger as-child>
             <Button variant="outline" size="sm" class="h-7 max-w-48 font-mono text-xs" :disabled="!current || busy" aria-label="layout">
               <LayoutGrid class="size-3.5 shrink-0" aria-hidden="true" />
@@ -282,7 +297,7 @@ async function deleteLayout() {
           </PopoverContent>
         </Popover>
 
-        <Popover v-if="wide && !current?.builtin" v-model:open="addOpen">
+        <Popover v-if="wide && !locked" v-model:open="addOpen">
           <PopoverTrigger as-child>
             <Button variant="outline" size="sm" class="h-7 font-mono text-xs" :disabled="!current || !missing.length">
               <Plus class="size-3.5" aria-hidden="true" />
@@ -324,7 +339,12 @@ async function deleteLayout() {
       <AlertDescription>{{ loadError }}</AlertDescription>
     </Alert>
 
-    <div v-if="current?.builtin && wide" class="flex flex-wrap items-center gap-2 border-b border-border px-4 py-1.5 font-mono text-xs text-muted-foreground">
+    <div v-if="shared && wide" class="flex flex-wrap items-center gap-2 border-b border-border px-4 py-1.5 font-mono text-xs text-muted-foreground">
+      <Lock class="size-3.5" aria-hidden="true" />
+      This VM is shared with you, so it opens with its owner's layout, which only they can change.
+    </div>
+
+    <div v-else-if="current?.builtin && wide" class="flex flex-wrap items-center gap-2 border-b border-border px-4 py-1.5 font-mono text-xs text-muted-foreground">
       <Lock class="size-3.5" aria-hidden="true" />
       The default layout is shared by everyone and cannot be changed.
       <Button variant="outline" size="sm" class="h-6 font-mono text-xs" @click="askName('duplicate')">
@@ -340,7 +360,7 @@ async function deleteLayout() {
     </div>
 
     <main v-else-if="current && wide" class="min-h-0 flex-1 p-1.5">
-      <WorkspaceGrid :items="items" :readonly="current.builtin" @update:items="setItems">
+      <WorkspaceGrid :items="items" :readonly="locked" @update:items="setItems">
         <template #panel="{ item }">
           <WorkspacePanel :panel="item.panel" :vm-id="id" :active="true" />
         </template>

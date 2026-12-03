@@ -70,6 +70,8 @@ interface VM {
   created_at: string
   spec: Record<string, unknown>
   expires_at: string
+  shared: boolean
+  created_by_username: string
 }
 
 interface Quota {
@@ -1379,6 +1381,9 @@ async function confirmDelete() {
           >
             {{ v.name || v.vm_id || '—' }}
           </NuxtLink>
+          <span v-if="v.shared" class="mt-1 block font-mono text-xs text-muted-foreground">
+            shared by {{ v.created_by_username || 'a deleted user' }}
+          </span>
           <span v-if="v.status === 'failed' && v.last_error" class="mt-1 block text-xs text-destructive">
             {{ v.last_error }}
           </span>
@@ -1421,6 +1426,7 @@ async function confirmDelete() {
               <Copy class="size-4" aria-hidden="true" />
             </Button>
             <Button
+              v-if="!v.shared"
               variant="ghost"
               size="icon"
               class="text-destructive hover:text-destructive"

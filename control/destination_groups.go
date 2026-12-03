@@ -487,7 +487,7 @@ func groupsForCreate(ctx context.Context, q *db.Queries, req []vmGroupReq) ([]gr
 // @Failure     409 {object} apiError "that group is already attached"
 // @Router      /vms/{id}/groups [post]
 func (h *UserHandler) AttachGroup(c *echo.Context) error {
-	vm, err := h.ownedVM(c)
+	vm, err := h.accessibleVM(c)
 	if err != nil {
 		return err
 	}
@@ -530,7 +530,7 @@ func (h *UserHandler) AttachGroup(c *echo.Context) error {
 // @Failure     404 {object} apiError
 // @Router      /vms/{id}/groups/{group_id} [put]
 func (h *UserHandler) UpdateGroupTTL(c *echo.Context) error {
-	vm, err := h.ownedVM(c)
+	vm, err := h.accessibleVM(c)
 	if err != nil {
 		return err
 	}
@@ -572,7 +572,7 @@ func (h *UserHandler) UpdateGroupTTL(c *echo.Context) error {
 // @Failure     404 {object} apiError
 // @Router      /vms/{id}/groups/{group_id} [delete]
 func (h *UserHandler) DetachGroup(c *echo.Context) error {
-	vm, err := h.ownedVM(c)
+	vm, err := h.accessibleVM(c)
 	if err != nil {
 		return err
 	}

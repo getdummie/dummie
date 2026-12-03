@@ -9,7 +9,7 @@ import type { Integration } from '@/composables/useIntegrations'
 import { proxyHost } from '@/composables/useIntegrations'
 
 // domain is the fleet domain; each integration answers at <name>.int.<domain>.
-const props = defineProps<{ vmId: string, vmName: string, domain: string }>()
+const props = defineProps<{ vmId: string, vmName: string, domain: string, shared?: boolean }>()
 
 // What this VM can reach through one integration: exactly the repositories
 // picked for it.
@@ -67,6 +67,10 @@ async function load() {
   loading.value = true
   error.value = null
   try {
+    if (props.shared) {
+      await loadAttached()
+      return
+    }
     const [list] = await Promise.all([api.list(), loadAttached()])
     integrations.value = list
     // Warm the github call while the user is still reading, so opening the
@@ -172,12 +176,13 @@ async function saveScope(i: Integration) {
   <section aria-labelledby="integrations-heading" class="mt-4 rounded-lg border border-border p-4">
     <div class="flex flex-wrap items-center justify-between gap-3">
       <h2 id="integrations-heading" class="text-sm font-semibold">Integrations</h2>
-      <Button variant="outline" size="sm" as-child class="font-mono text-xs">
+      <Button v-if="!shared" variant="outline" size="sm" as-child class="font-mono text-xs">
         <NuxtLink to="/integrations">Manage</NuxtLink>
       </Button>
     </div>
     <p class="mt-0.5 max-w-2xl text-xs text-muted-foreground">
-      Clone private repositories without ssh keys on the VM, and reach your own HTTP proxies.
+      <template v-if="shared">The owner's integrations this VM can use. Only the owner can change them.</template>
+      <template v-else>Clone private repositories without ssh keys on the VM, and reach your own HTTP proxies.</template>
     </p>
 
     <FormError v-if="error" id="vm-integrations-error" :message="error" class="mt-3" />
@@ -185,6 +190,32 @@ async function saveScope(i: Integration) {
     <div v-if="loading" class="mt-3 space-y-2" aria-busy="true">
       <Skeleton v-for="n in 2" :key="n" class="h-8 w-full" aria-hidden="true" />
     </div>
+
+    <template v-else-if="shared">
+      <p v-if="!attached.size" class="mt-3 text-xs text-muted-foreground">None attached.</p>
+      <ul v-else class="mt-3 divide-y divide-border">
+        <li v-for="a in attached.values()" :key="a.id" class="py-2.5">
+          <p class="text-sm font-medium">
+            {{ a.name }}
+            <span v-if="a.readonly" class="ml-2 font-mono text-xs font-normal text-muted-foreground">read-only</span>
+          </p>
+          <p v-if="a.kind === 'gitlab'" class="mt-0.5 text-xs text-muted-foreground">
+            Reaches whatever its token can on <span class="font-mono">{{ a.instance }}</span>.
+          </p>
+          <p v-else-if="a.kind === 'http'" class="mt-0.5 font-mono text-xs text-muted-foreground">
+            {{ domain ? proxyHost(a.name, domain) : `${a.name}-u` }}
+          </p>
+          <ul v-else-if="a.repos?.length" class="mt-1 flex flex-wrap gap-1">
+            <li v-for="repo in a.repos" :key="repo" class="rounded-md bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground">
+              {{ repo }}
+            </li>
+          </ul>
+        </li>
+      </ul>
+      <div v-for="u in usageHosts" :key="u.host" class="mt-4">
+        <IntegrationUsage :host="u.host" :gitlab="u.gitlab" />
+      </div>
+    </template>
 
     <p v-else-if="!integrations.length" class="mt-3 text-xs text-muted-foreground">
       You have no integrations yet.

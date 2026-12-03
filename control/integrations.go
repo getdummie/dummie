@@ -500,12 +500,13 @@ func (h *IntegrationHandler) ListForVM(c *echo.Context) error {
 	}
 
 	ctx := c.Request().Context()
-	if _, err := h.q.GetVMForOwner(ctx, db.GetVMForOwnerParams{ID: vmID, CreatedBy: owner}); err != nil {
+	vm, err := h.q.GetVMForUser(ctx, db.GetVMForUserParams{ID: vmID, UserID: owner})
+	if err != nil {
 		return notFoundOr(err, "no such vm", "could not read the vm")
 	}
 
 	rows, err := h.q.ListVMIntegrationsForOwner(ctx, db.ListVMIntegrationsForOwnerParams{
-		VMID: vmID, OwnerID: owner,
+		VMID: vmID, OwnerID: vm.CreatedBy,
 	})
 	if err != nil {
 		log.Printf("could not list the integrations of vm %s: %v", domainIDString(vmID), err)

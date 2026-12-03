@@ -61,6 +61,9 @@ type vmDTO struct {
 	CreatedBy         string `json:"created_by"`
 	CreatedByUsername string `json:"created_by_username"`
 
+	// Shared is true on the user API when the caller is not the owner.
+	Shared bool `json:"shared"`
+
 	URL string `json:"url"`
 
 	ConsoleURL string `json:"console_url"`

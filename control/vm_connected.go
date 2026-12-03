@@ -66,7 +66,7 @@ type targetActivityDTO struct {
 // @Failure     404 {object} apiError
 // @Router      /vms/{id}/connected [get]
 func (h *UserHandler) ListTargetActivity(c *echo.Context) error {
-	vm, err := h.ownedVM(c)
+	vm, err := h.accessibleVM(c)
 	if err != nil {
 		return err
 	}

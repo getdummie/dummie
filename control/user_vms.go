@@ -113,7 +113,7 @@ func callerID(c *echo.Context) (pgtype.UUID, error) {
 }
 
 // @Summary     List your VMs
-// @Description Scoped to you by the query itself. console_url and desktop_url are empty here: resolving them would be a query per row, so ask for a single VM when you need them.
+// @Description The VMs you own and those shared with you; shared is true on the latter. Scoped to you by the query itself. console_url and desktop_url are empty here: resolving them would be a query per row, so ask for a single VM when you need them.
 // @Tags        vms
 // @Produce     json
 // @Security    BearerAuth
@@ -129,27 +129,30 @@ func (h *UserHandler) ListVMs(c *echo.Context) error {
 	}
 	ctx := c.Request().Context()
 	limit, offset := pageParams(c)
-	total, err := h.q.CountVMsByOwner(ctx, owner)
+	total, err := h.q.CountVMsForUser(ctx, owner)
 	if err != nil {
 		return echo.NewHTTPError(http.StatusInternalServerError, "could not count vms")
 	}
-	rows, err := h.q.ListVMsByOwner(ctx, db.ListVMsByOwnerParams{
-		CreatedBy: owner, Limit: limit, Offset: offset,
+	rows, err := h.q.ListVMsForUser(ctx, db.ListVMsForUserParams{
+		UserID: owner, Lim: limit, Off: offset,
 	})
 	if err != nil {
 		return echo.NewHTTPError(http.StatusInternalServerError, "could not list vms")
 	}
 	items := make([]vmDTO, 0, len(rows))
 	for _, v := range rows {
-		items = append(items, toVMDTO(v))
+		d := toVMDTO(v)
+		markShared(c, &d)
+		items = append(items, d)
 	}
 	h.fillVMURLs(ctx, rows, items)
+	fillVMCreators(ctx, h.q, items)
 	fillVMExpiries(ctx, h.q, items)
 	return c.JSON(http.StatusOK, pageEnvelope(items, total, limit, offset))
 }
 
 // @Summary     Read one of your VMs
-// @Description Someone else's VM and a VM that does not exist are the same 404, so this cannot be used to discover which ids are real. status is the host's claim as of reported_at, not a live observation.
+// @Description One you own or one shared with you. Someone else's VM and a VM that does not exist are the same 404, so this cannot be used to discover which ids are real. status is the host's claim as of reported_at, not a live observation.
 // @Tags        vms
 // @Produce     json
 // @Security    BearerAuth
@@ -160,25 +163,14 @@ func (h *UserHandler) ListVMs(c *echo.Context) error {
 // @Failure     404 {object} apiError
 // @Router      /vms/{id} [get]
 func (h *UserHandler) GetVM(c *echo.Context) error {
-	owner, err := callerID(c)
+	v, err := h.accessibleVM(c)
 	if err != nil {
-		return echo.NewHTTPError(http.StatusUnauthorized, "not signed in")
-	}
-	pgID, err := parseUUID(c.Param("id"))
-	if err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, "invalid vm id")
-	}
-	v, err := h.q.GetVMForOwner(c.Request().Context(), db.GetVMForOwnerParams{
-		ID: pgID, CreatedBy: owner,
-	})
-	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return echo.NewHTTPError(http.StatusNotFound, "no such vm")
-		}
-		return echo.NewHTTPError(http.StatusInternalServerError, "could not read vm")
+		return err
 	}
 	ctx := c.Request().Context()
 	items := []vmDTO{toVMDTO(v)}
+	markShared(c, &items[0])
+	fillVMCreators(ctx, h.q, items)
 	items[0].URL = h.vmURL(ctx, v)
 	items[0].ConsoleURL = h.consoleURL(ctx, v)
 	items[0].DesktopURL = h.desktopURL(ctx, v)
@@ -919,23 +911,15 @@ func (h *UserHandler) DestroyVM(c *echo.Context) error {
 }
 
 func (h *UserHandler) actOnVM(c *echo.Context, kind proto.JobKind) error {
-	owner, err := callerID(c)
-	if err != nil {
-		return echo.NewHTTPError(http.StatusUnauthorized, "not signed in")
+	load := h.accessibleVM
+	if kind == proto.KindVMDestroy {
+		load = h.ownedVM
 	}
-	pgID, err := parseUUID(c.Param("id"))
+	row, err := load(c)
 	if err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, "invalid vm id")
+		return err
 	}
-
 	ctx := c.Request().Context()
-	row, err := h.q.GetVMForOwner(ctx, db.GetVMForOwnerParams{ID: pgID, CreatedBy: owner})
-	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return echo.NewHTTPError(http.StatusNotFound, "no such vm")
-		}
-		return echo.NewHTTPError(http.StatusInternalServerError, "could not read vm")
-	}
 	if row.VMID == "" {
 		return echo.NewHTTPError(http.StatusConflict, "this vm was never created on a host")
 	}
@@ -1092,27 +1076,6 @@ func fillTargetExpiries(ctx context.Context, q *db.Queries, items []vmTargetDTO)
 	}
 }
 
-func (h *UserHandler) ownedVM(c *echo.Context) (db.Vm, error) {
-	owner, err := callerID(c)
-	if err != nil {
-		return db.Vm{}, echo.NewHTTPError(http.StatusUnauthorized, "not signed in")
-	}
-	pgID, err := parseUUID(c.Param("id"))
-	if err != nil {
-		return db.Vm{}, echo.NewHTTPError(http.StatusBadRequest, "invalid vm id")
-	}
-	row, err := h.q.GetVMForOwner(c.Request().Context(), db.GetVMForOwnerParams{
-		ID: pgID, CreatedBy: owner,
-	})
-	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return db.Vm{}, echo.NewHTTPError(http.StatusNotFound, "no such vm")
-		}
-		return db.Vm{}, echo.NewHTTPError(http.StatusInternalServerError, "could not read vm")
-	}
-	return row, nil
-}
-
 type updateVMPortsReq struct {
 	DefaultPort int32   `json:"default_port"`
 	PublicPorts []int32 `json:"public_ports"`
@@ -1132,7 +1095,7 @@ type updateVMPortsReq struct {
 // @Failure     404 {object} apiError
 // @Router      /vms/{id}/ports [put]
 func (h *UserHandler) UpdatePorts(c *echo.Context) error {
-	vm, err := h.ownedVM(c)
+	vm, err := h.accessibleVM(c)
 	if err != nil {
 		return err
 	}
@@ -1146,14 +1109,10 @@ func (h *UserHandler) UpdatePorts(c *echo.Context) error {
 		return echo.NewHTTPError(http.StatusBadRequest, err.Error())
 	}
 
-	owner, err := callerID(c)
-	if err != nil {
-		return echo.NewHTTPError(http.StatusUnauthorized, "not signed in")
-	}
 	ctx := c.Request().Context()
 	row, err := h.q.UpdateVMPortsForOwner(ctx, db.UpdateVMPortsForOwnerParams{
 		ID:          vm.ID,
-		CreatedBy:   owner,
+		CreatedBy:   vm.CreatedBy,
 		DefaultPort: defaultPort,
 		PublicPorts: publicPorts,
 	})
@@ -1190,7 +1149,7 @@ type updateVMDefaultUserReq struct {
 // @Failure     404 {object} apiError
 // @Router      /vms/{id}/user [put]
 func (h *UserHandler) UpdateDefaultUser(c *echo.Context) error {
-	vm, err := h.ownedVM(c)
+	vm, err := h.accessibleVM(c)
 	if err != nil {
 		return err
 	}
@@ -1210,14 +1169,10 @@ func (h *UserHandler) UpdateDefaultUser(c *echo.Context) error {
 		return echo.NewHTTPError(http.StatusBadRequest, "default_user is too long")
 	}
 
-	owner, err := callerID(c)
-	if err != nil {
-		return echo.NewHTTPError(http.StatusUnauthorized, "not signed in")
-	}
 	ctx := c.Request().Context()
 	row, err := h.q.UpdateVMDefaultUserForOwner(ctx, db.UpdateVMDefaultUserForOwnerParams{
 		ID:          vm.ID,
-		CreatedBy:   owner,
+		CreatedBy:   vm.CreatedBy,
 		DefaultUser: user,
 	})
 	if err != nil {
@@ -1272,13 +1227,14 @@ const restartJobWait = 60 * time.Second
 // @Failure     502 {object} apiError "the host did not take the new size, or took it and could not restart the vm"
 // @Router      /vms/{id}/size [put]
 func (h *UserHandler) UpdateSize(c *echo.Context) error {
-	vm, err := h.ownedVM(c)
+	vm, err := h.accessibleVM(c)
 	if err != nil {
 		return err
 	}
-	owner, err := callerID(c)
-	if err != nil {
-		return echo.NewHTTPError(http.StatusUnauthorized, "not signed in")
+	owner := vm.CreatedBy
+	limitOf := "your"
+	if caller, _ := callerID(c); caller != owner {
+		limitOf = "the owner's"
 	}
 
 	var req updateVMSizeReq
@@ -1325,25 +1281,25 @@ func (h *UserHandler) UpdateSize(c *echo.Context) error {
 	ctx := c.Request().Context()
 	u, err := h.q.GetUserByID(ctx, owner)
 	if err != nil {
-		return echo.NewHTTPError(http.StatusInternalServerError, "could not read your account")
+		return echo.NewHTTPError(http.StatusInternalServerError, "could not read the owner's account")
 	}
 	used, err := h.q.SumActiveVMUsageByOwner(ctx, owner)
 	if err != nil {
-		return echo.NewHTTPError(http.StatusInternalServerError, "could not total your usage")
+		return echo.NewHTTPError(http.StatusInternalServerError, "could not total the owner's usage")
 	}
 	// This vm is in the total already, so its own current size comes back out
 	// before the new one goes in.
 	if cpus := used.CPUs - vm.CPUs + req.CPUs; cpus > u.VCPULimit {
 		return echo.NewHTTPError(http.StatusForbidden, fmt.Sprintf(
-			"this would use %d vCPU of your %d limit", cpus, u.VCPULimit))
+			"this would use %d vCPU of %s %d limit", cpus, limitOf, u.VCPULimit))
 	}
 	if mem := used.MemoryMiB - vm.MemoryMiB + req.MemoryMiB; mem > u.MemoryLimitMiB {
 		return echo.NewHTTPError(http.StatusForbidden, fmt.Sprintf(
-			"this would use %d MiB of memory against your %d MiB limit", mem, u.MemoryLimitMiB))
+			"this would use %d MiB of memory against %s %d MiB limit", mem, limitOf, u.MemoryLimitMiB))
 	}
 	if disk := used.DiskMiB - vm.DiskMiB + diskMiB; disk > u.DiskLimitMiB {
 		return echo.NewHTTPError(http.StatusForbidden, fmt.Sprintf(
-			"this would use %d MiB of disk against your %d MiB limit", disk, u.DiskLimitMiB))
+			"this would use %d MiB of disk against %s %d MiB limit", disk, limitOf, u.DiskLimitMiB))
 	}
 
 	var spec proto.VMSpec
@@ -1484,7 +1440,7 @@ func (h *UserHandler) UpdateSize(c *echo.Context) error {
 // @Failure     404 {object} apiError
 // @Router      /vms/{id}/targets [get]
 func (h *UserHandler) ListTargets(c *echo.Context) error {
-	vm, err := h.ownedVM(c)
+	vm, err := h.accessibleVM(c)
 	if err != nil {
 		return err
 	}
@@ -1672,7 +1628,7 @@ func insertTarget(ctx context.Context, q *db.Queries, vm db.Vm, nt normalizedTar
 // @Failure     409 {object} apiError "that destination is already on the list"
 // @Router      /vms/{id}/targets [post]
 func (h *UserHandler) CreateTarget(c *echo.Context) error {
-	vm, err := h.ownedVM(c)
+	vm, err := h.accessibleVM(c)
 	if err != nil {
 		return err
 	}
@@ -1738,7 +1694,7 @@ func (h *UserHandler) CreateTarget(c *echo.Context) error {
 // @Failure     409 {object} apiError "another entry already covers that destination"
 // @Router      /vms/{id}/targets/{target_id} [put]
 func (h *UserHandler) UpdateTarget(c *echo.Context) error {
-	vm, err := h.ownedVM(c)
+	vm, err := h.accessibleVM(c)
 	if err != nil {
 		return err
 	}
@@ -1824,7 +1780,7 @@ type resolveHostReq struct {
 // @Failure     404 {object} apiError
 // @Router      /vms/{id}/targets/resolve [post]
 func (h *UserHandler) ResolveTargetHost(c *echo.Context) error {
-	if _, err := h.ownedVM(c); err != nil {
+	if _, err := h.accessibleVM(c); err != nil {
 		return err
 	}
 
@@ -1908,7 +1864,7 @@ func configuredResolver(ctx context.Context, q *db.Queries) *net.Resolver {
 // @Failure     404 {object} apiError
 // @Router      /vms/{id}/targets/{target_id} [delete]
 func (h *UserHandler) DeleteTarget(c *echo.Context) error {
-	vm, err := h.ownedVM(c)
+	vm, err := h.accessibleVM(c)
 	if err != nil {
 		return err
 	}

@@ -114,8 +114,8 @@ func (h *UserHandler) ListDeniedEgress(c *echo.Context) error {
 	if err != nil {
 		return echo.NewHTTPError(http.StatusBadRequest, "invalid vm id")
 	}
-	v, err := h.q.GetVMForOwner(c.Request().Context(), db.GetVMForOwnerParams{
-		ID: pgID, CreatedBy: owner,
+	v, err := h.q.GetVMForUser(c.Request().Context(), db.GetVMForUserParams{
+		ID: pgID, UserID: owner,
 	})
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {

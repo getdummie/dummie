@@ -94,7 +94,7 @@ func (h *UserHandler) sessionToken(c *echo.Context, audPrefix, path string) erro
 	}
 
 	ctx := c.Request().Context()
-	v, err := h.q.GetVMForOwner(ctx, db.GetVMForOwnerParams{ID: pgID, CreatedBy: owner})
+	v, err := h.q.GetVMForUser(ctx, db.GetVMForUserParams{ID: pgID, UserID: owner})
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return echo.NewHTTPError(http.StatusNotFound, "no such vm")

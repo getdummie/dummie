@@ -199,6 +199,7 @@ SELECT v.name AS vm_name, u.public_key,
        COALESCE(NULLIF(c.advertise_ip, ''), c.reported_ip)::text AS address
 FROM vms v
 JOIN users u ON u.id = v.created_by
+     OR u.id IN (SELECT s.user_id FROM vm_shares s WHERE s.vm_id = v.id)
 JOIN clients c ON c.id = v.client_id
 JOIN domains d ON d.id = c.domain_id
 WHERE d.edge_client_id = $1
@@ -207,7 +208,7 @@ WHERE d.edge_client_id = $1
   AND v.ip <> ''
   AND v.status <> 'gone'
   AND u.public_key <> ''
-ORDER BY v.created_at, v.vm_id
+ORDER BY v.created_at, v.vm_id, u.username
 `
 
 type ListEdgeSSHUsersRow struct {

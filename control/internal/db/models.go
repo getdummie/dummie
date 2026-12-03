@@ -471,6 +471,12 @@ type VmNetworkTarget struct {
 	UpdatedAt   pgtype.Timestamptz
 }
 
+type VmShare struct {
+	VMID      pgtype.UUID
+	UserID    pgtype.UUID
+	CreatedAt pgtype.Timestamptz
+}
+
 type VmWorkspaceLayout struct {
 	VMID     pgtype.UUID
 	LayoutID pgtype.UUID

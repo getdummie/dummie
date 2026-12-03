@@ -280,7 +280,7 @@ func (h *UserHandler) DeleteWorkspaceLayout(c *echo.Context) error {
 // @Failure     404 {object} apiError
 // @Router      /vms/{id}/workspace [get]
 func (h *UserHandler) GetVMWorkspace(c *echo.Context) error {
-	vm, err := h.ownedVM(c)
+	vm, err := h.accessibleVM(c)
 	if err != nil {
 		return err
 	}

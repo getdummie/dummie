@@ -145,18 +145,6 @@ func (q *Queries) CountVMsByClient(ctx context.Context, clientID pgtype.UUID) (i
 	return count, err
 }
 
-const countVMsByOwner = `-- name: CountVMsByOwner :one
-SELECT count(*) FROM vms
-WHERE created_by = $1
-`
-
-func (q *Queries) CountVMsByOwner(ctx context.Context, createdBy pgtype.UUID) (int64, error) {
-	row := q.db.QueryRow(ctx, countVMsByOwner, createdBy)
-	var count int64
-	err := row.Scan(&count)
-	return count, err
-}
-
 const createVM = `-- name: CreateVM :one
 INSERT INTO vms (client_id, name, boot, cpus, memory_mib, disk_mib, spec, created_by, default_port, public_ports, default_user, kernel_id, osimage_id, disk_backend)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
@@ -450,7 +438,8 @@ JOIN domains d ON d.id = a.domain_id
 WHERE v.name = $1
   AND d.tld = $2
   AND v.status <> 'gone'
-  AND ($3::boolean OR v.created_by = $4)
+  AND ($3::boolean OR v.created_by = $4
+       OR EXISTS (SELECT 1 FROM vm_shares s WHERE s.vm_id = v.id AND s.user_id = $4))
 `
 
 type GetVMForOwnerByHostnameParams struct {
@@ -643,11 +632,12 @@ SELECT v.ip AS vm_ip, v.vm_id AS host_vm_id, v.name AS vm_name, u.public_key,
        COALESCE(NULLIF(v.default_user, ''), v.spec->'image'->>'user', '')::text AS session_user
 FROM vms v
 JOIN users u ON u.id = v.created_by
+     OR u.id IN (SELECT s.user_id FROM vm_shares s WHERE s.vm_id = v.id)
 WHERE v.client_id = $1
   AND v.ip <> ''
   AND v.status <> 'gone'
   AND u.public_key <> ''
-ORDER BY v.created_at, v.vm_id
+ORDER BY v.created_at, v.vm_id, u.username
 `
 
 type ListProxySSHUsersByClientRow struct {
@@ -793,68 +783,6 @@ type ListVMsByClientParams struct {
 
 func (q *Queries) ListVMsByClient(ctx context.Context, arg ListVMsByClientParams) ([]Vm, error) {
 	rows, err := q.db.Query(ctx, listVMsByClient, arg.ClientID, arg.Limit, arg.Offset)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []Vm
-	for rows.Next() {
-		var i Vm
-		if err := rows.Scan(
-			&i.ID,
-			&i.ClientID,
-			&i.VMID,
-			&i.Name,
-			&i.Status,
-			&i.Boot,
-			&i.CPUs,
-			&i.MemoryMiB,
-			&i.IP,
-			&i.Spec,
-			&i.LastError,
-			&i.CreatedAt,
-			&i.UpdatedAt,
-			&i.StartedAt,
-			&i.ReportedAt,
-			&i.CreatedBy,
-			&i.DiskMiB,
-			&i.DefaultPort,
-			&i.PublicPorts,
-			&i.RdpNonce,
-			&i.DefaultUser,
-			&i.KernelID,
-			&i.OSImageID,
-			&i.DiskBackend,
-			&i.DiskMoving,
-			&i.LocalDiskKept,
-			&i.HostMovingTo,
-			&i.BootRecord,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listVMsByOwner = `-- name: ListVMsByOwner :many
-SELECT id, client_id, vm_id, name, status, boot, cpus, memory_mib, ip, spec, last_error, created_at, updated_at, started_at, reported_at, created_by, disk_mib, default_port, public_ports, rdp_nonce, default_user, kernel_id, osimage_id, disk_backend, disk_moving, local_disk_kept, host_moving_to, boot_record FROM vms
-WHERE created_by = $1
-ORDER BY created_at DESC
-LIMIT $2 OFFSET $3
-`
-
-type ListVMsByOwnerParams struct {
-	CreatedBy pgtype.UUID
-	Limit     int32
-	Offset    int32
-}
-
-func (q *Queries) ListVMsByOwner(ctx context.Context, arg ListVMsByOwnerParams) ([]Vm, error) {
-	rows, err := q.db.Query(ctx, listVMsByOwner, arg.CreatedBy, arg.Limit, arg.Offset)
 	if err != nil {
 		return nil, err
 	}

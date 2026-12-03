@@ -75,7 +75,7 @@ func (h *UserHandler) vmForOwnerRunning(c *echo.Context) (db.Vm, error) {
 	if err != nil {
 		return zero, echo.NewHTTPError(http.StatusBadRequest, "invalid vm id")
 	}
-	v, err := h.q.GetVMForOwner(c.Request().Context(), db.GetVMForOwnerParams{ID: pgID, CreatedBy: owner})
+	v, err := h.q.GetVMForUser(c.Request().Context(), db.GetVMForUserParams{ID: pgID, UserID: owner})
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return zero, echo.NewHTTPError(http.StatusNotFound, "no such vm")
@@ -196,14 +196,9 @@ func (h *UserHandler) RDPRotate(c *echo.Context) error {
 	if err != nil {
 		return err
 	}
-	owner, err := callerID(c)
-	if err != nil {
-		return echo.NewHTTPError(http.StatusUnauthorized, "not signed in")
-	}
-
 	ctx := c.Request().Context()
 	rotated, err := h.q.RotateVMRDPNonceForOwner(ctx, db.RotateVMRDPNonceForOwnerParams{
-		ID: v.ID, CreatedBy: owner,
+		ID: v.ID, CreatedBy: v.CreatedBy,
 	})
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {

@@ -79,16 +79,6 @@ WHERE client_id = $1
 ORDER BY created_at DESC
 LIMIT $2 OFFSET $3;
 
--- name: CountVMsByOwner :one
-SELECT count(*) FROM vms
-WHERE created_by = $1;
-
--- name: ListVMsByOwner :many
-SELECT * FROM vms
-WHERE created_by = $1
-ORDER BY created_at DESC
-LIMIT $2 OFFSET $3;
-
 -- name: GetVMForOwner :one
 SELECT * FROM vms
 WHERE id = $1 AND created_by = $2;
@@ -101,7 +91,8 @@ JOIN domains d ON d.id = a.domain_id
 WHERE v.name = sqlc.arg(name)
   AND d.tld = sqlc.arg(domain_tld)
   AND v.status <> 'gone'
-  AND (sqlc.arg(is_admin)::boolean OR v.created_by = sqlc.arg(owner_id));
+  AND (sqlc.arg(is_admin)::boolean OR v.created_by = sqlc.arg(owner_id)
+       OR EXISTS (SELECT 1 FROM vm_shares s WHERE s.vm_id = v.id AND s.user_id = sqlc.arg(owner_id)));
 
 -- name: SumActiveVMUsageByOwner :one
 SELECT COALESCE(SUM(cpus), 0)::int AS cpus,
@@ -130,11 +121,12 @@ SELECT v.ip AS vm_ip, v.vm_id AS host_vm_id, v.name AS vm_name, u.public_key,
        COALESCE(NULLIF(v.default_user, ''), v.spec->'image'->>'user', '')::text AS session_user
 FROM vms v
 JOIN users u ON u.id = v.created_by
+     OR u.id IN (SELECT s.user_id FROM vm_shares s WHERE s.vm_id = v.id)
 WHERE v.client_id = $1
   AND v.ip <> ''
   AND v.status <> 'gone'
   AND u.public_key <> ''
-ORDER BY v.created_at, v.vm_id;
+ORDER BY v.created_at, v.vm_id, u.username;
 
 -- name: ListProxyRDPUsersByClient :many
 SELECT v.id AS vm_pk, v.ip AS vm_ip, v.vm_id AS host_vm_id, v.name AS vm_name, v.rdp_nonce
