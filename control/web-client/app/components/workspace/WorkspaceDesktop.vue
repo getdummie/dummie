@@ -66,6 +66,7 @@ const desktop = useTemplateRef<InstanceType<typeof VmDesktop>>('desktop')
     <VmDesktop
       ref="desktop"
       :vm-id="vmId"
+      reconnect-on-resize
       @phase="phase = $event"
       @message="message = $event"
     />

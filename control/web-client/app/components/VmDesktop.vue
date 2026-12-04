@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { UserInteraction } from '@devolutions/iron-remote-desktop'
 
-const props = defineProps<{ vmId: string }>()
+const props = defineProps<{ vmId: string, reconnectOnResize?: boolean }>()
 
 export type Phase = 'loading' | 'ready' | 'connecting' | 'open' | 'closed' | 'error'
 
@@ -140,6 +140,30 @@ function resumeAudio() {
   if (actx?.state === 'suspended') void actx.resume()
 }
 
+let connectedSize: { width: number, height: number } | null = null
+let resizeReconnect = false
+let resizeTimer: ReturnType<typeof setTimeout> | undefined
+let resizeObserver: ResizeObserver | null = null
+
+function desktopSize() {
+  const box = screen.value!.getBoundingClientRect()
+  if (!box.width || !box.height) return null
+  return { width: Math.max(640, Math.round(box.width)), height: Math.max(480, Math.round(box.height)) }
+}
+
+function checkResize() {
+  if (phase.value !== 'open' || !connectedSize) return
+  const size = desktopSize()
+  if (!size || (size.width === connectedSize.width && size.height === connectedSize.height)) return
+  resizeReconnect = true
+  ui?.shutdown()
+}
+
+function onResize() {
+  clearTimeout(resizeTimer)
+  resizeTimer = setTimeout(checkResize, 750)
+}
+
 async function connect() {
   if (!ui || !rdpModule || !vm || phase.value === 'connecting' || phase.value === 'open') return
   phase.value = 'connecting'
@@ -160,7 +184,8 @@ async function connect() {
 
   const url = new URL(creds.url)
   url.searchParams.set('token', creds.token)
-  const box = screen.value!.getBoundingClientRect()
+  const size = desktopSize() ?? { width: 640, height: 480 }
+  connectedSize = size
 
   try {
     const config = ui.configBuilder()
@@ -170,13 +195,14 @@ async function connect() {
       .withProxyAddress(url.toString())
       .withServerDomain('')
       .withAuthToken(creds.token)
-      .withDesktopSize({ width: Math.max(640, Math.round(box.width)), height: Math.max(480, Math.round(box.height)) })
+      .withDesktopSize(size)
       .withExtension(rdpModule.displayControl(true))
       .withExtension(rdpModule.audioPlayback(onAudio as (m: unknown) => void))
       .build()
     const session = await ui.connect(config)
     ui.setVisibility(true)
     phase.value = 'open'
+    if (props.reconnectOnResize) onResize()
     const end = await session.run()
     phase.value = 'closed'
     message.value = end.reason() || 'The session ended.'
@@ -188,9 +214,16 @@ async function connect() {
   finally {
     ui?.setVisibility(phase.value === 'open')
   }
+  if (resizeReconnect && ui) {
+    resizeReconnect = false
+    phase.value = 'ready'
+    message.value = null
+    await connect()
+  }
 }
 
 function disconnect() {
+  resizeReconnect = false
   ui?.shutdown()
 }
 
@@ -279,12 +312,19 @@ onMounted(async () => {
   }
 
   phase.value = 'ready'
+  if (props.reconnectOnResize) {
+    resizeObserver = new ResizeObserver(onResize)
+    resizeObserver.observe(screen.value!)
+  }
   await connect()
 })
 
 onBeforeUnmount(() => {
   document.removeEventListener('fullscreenchange', onFullscreenChange)
   document.removeEventListener('pointerdown', resumeAudio)
+  resizeObserver?.disconnect()
+  clearTimeout(resizeTimer)
+  resizeReconnect = false
   ui?.shutdown()
   ui = null
   void actx?.close()
