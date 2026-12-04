@@ -290,7 +290,10 @@ RUN systemctl --global enable \
     wireplumber.service \
     podman.socket \
     dummie-gnome-shell.service \
-    dummie-remote-desktop.service
+    dummie-remote-desktop.service \
+  && systemctl --global mask \
+    gnome-keyring-daemon.socket \
+    gnome-keyring-daemon.service
 
 RUN mkdir -p /home/ubuntu/.pi/agent
 COPY <<'EOF' /home/ubuntu/.pi/agent/APPEND_SYSTEM.md
