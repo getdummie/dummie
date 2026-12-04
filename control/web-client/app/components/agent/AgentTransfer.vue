@@ -224,7 +224,9 @@ onBeforeUnmount(() => window.removeEventListener('paste', onPaste))
 
 <template>
   <div
-    class="relative flex min-h-0 flex-1 flex-col"
+    class="relative flex min-h-0 flex-1 flex-col outline-none"
+    tabindex="-1"
+    data-hover-focus
     @dragover.prevent="dragging = true"
     @dragleave="onDragLeave"
     @drop.prevent="onDrop"

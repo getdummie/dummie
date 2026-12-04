@@ -129,7 +129,7 @@ function focusOnHover(e: PointerEvent) {
   const body = e.currentTarget as HTMLElement
   const active = document.activeElement as HTMLElement | null
   if (active && body.contains(active)) return
-  const target = body.querySelector<HTMLElement>(TYPABLE)
+  const target = body.querySelector<HTMLElement>('[data-hover-focus]') ?? body.querySelector<HTMLElement>(TYPABLE)
   if (target) target.focus({ preventScroll: true })
   else if (active?.closest('[data-workspace-panel]')) active.blur()
 }
