@@ -122,6 +122,18 @@ function nudge(e: KeyboardEvent, item: GridItem) {
   if (fits(next, props.items, item.panel)) emit('update:items', replace(props.items, next))
 }
 
+const TYPABLE = 'textarea:not([disabled]), input:not([disabled]):not([type=hidden]), [contenteditable="true"]'
+
+function focusOnHover(e: PointerEvent) {
+  if (e.pointerType !== 'mouse' || drag || e.buttons) return
+  const body = e.currentTarget as HTMLElement
+  const active = document.activeElement as HTMLElement | null
+  if (active && body.contains(active)) return
+  const target = body.querySelector<HTMLElement>(TYPABLE)
+  if (target) target.focus({ preventScroll: true })
+  else if (active?.closest('[data-workspace-panel]')) active.blur()
+}
+
 function remove(panel: PanelType) {
   emit('update:items', props.items.filter(i => i.panel !== panel))
 }
@@ -182,7 +194,12 @@ function remove(panel: PanelType) {
           <X class="size-3.5" aria-hidden="true" />
         </Button>
       </header>
-      <div class="flex min-h-0 flex-1 flex-col" :class="draft && 'pointer-events-none'">
+      <div
+        class="flex min-h-0 flex-1 flex-col"
+        :class="draft && 'pointer-events-none'"
+        data-workspace-panel
+        @pointerenter="focusOnHover"
+      >
         <slot name="panel" :item="item" />
       </div>
       <div
