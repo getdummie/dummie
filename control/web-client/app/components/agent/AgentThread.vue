@@ -6,6 +6,15 @@ import AgentMarkdown from '@/components/agent/AgentMarkdown.vue'
 import { blocks, toolSummary, userImages, userText, type ChatState } from '@/lib/agentChat'
 
 const props = defineProps<{ chat: ChatState }>()
+const ws = useInjectedAgentWorkspace()
+
+function openCited(path: string) {
+  const cwd = ws.activeCwd || ws.hello?.cwd || ''
+  if (!path.startsWith('/')) return ws.openFile({ cwd, path })
+  if (cwd && path.startsWith(`${cwd.replace(/\/$/, '')}/`)) return ws.openFile({ cwd, path: path.slice(cwd.replace(/\/$/, '').length + 1) })
+  const cut = path.lastIndexOf('/')
+  ws.openFile({ cwd: path.slice(0, cut) || '/', path: path.slice(cut + 1) })
+}
 
 const scroller = useTemplateRef<HTMLElement>('scroller')
 const pinned = ref(true)
@@ -126,7 +135,7 @@ function argsJSON(b: { arguments?: Record<string, unknown>, partialArgs?: string
 
           <div v-else-if="m.role === 'assistant'" class="flex flex-col gap-3 text-sm">
             <template v-for="(b, j) in blocks(m.content)" :key="j">
-              <AgentMarkdown v-if="b.type === 'text'" :source="b.text" :streaming="m.stopReason === 'pending'" />
+              <AgentMarkdown v-if="b.type === 'text'" :source="b.text" :streaming="m.stopReason === 'pending'" @open-file="openCited" />
 
               <details v-else-if="b.type === 'thinking' && b.thinking" class="group text-muted-foreground">
                 <summary class="flex cursor-pointer list-none items-center gap-1 font-mono text-xs">
@@ -186,7 +195,7 @@ function argsJSON(b: { arguments?: Record<string, unknown>, partialArgs?: string
 
           <div v-else-if="m.summary" class="border-l-2 border-border pl-3 text-xs text-muted-foreground">
             <p class="eyebrow mb-1">{{ m.role === 'compactionSummary' ? 'compacted' : 'summary' }}</p>
-            <AgentMarkdown :source="m.summary" />
+            <AgentMarkdown :source="m.summary" @open-file="openCited" />
           </div>
         </li>
 

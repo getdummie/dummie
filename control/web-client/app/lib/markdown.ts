@@ -5,10 +5,30 @@ import type { HighlighterGeneric } from 'shiki'
 // html stays off: agent output is untrusted and lands in v-html.
 const md = new MarkdownIt({ html: false, linkify: true, breaks: false })
 
+// Agents cite files in the VM with scheme-less links; those open in the files
+// panel instead of resolving against the console's URL.
+function filePath(href: string): string | null {
+  if (!href || href.startsWith('#') || href.startsWith('//') || /^[a-z][\w+.-]*:/i.test(href)) return null
+  const path = href.replace(/[?#].*$/, '')
+  try {
+    return decodeURI(path) || null
+  }
+  catch {
+    return path || null
+  }
+}
+
 const defaultLink = md.renderer.rules.link_open
 md.renderer.rules.link_open = (tokens, idx, options, env, self) => {
-  tokens[idx]!.attrSet('target', '_blank')
-  tokens[idx]!.attrSet('rel', 'noopener noreferrer')
+  const file = filePath(tokens[idx]!.attrGet('href') ?? '')
+  if (file) {
+    tokens[idx]!.attrSet('data-file', file)
+    tokens[idx]!.attrSet('title', file)
+  }
+  else {
+    tokens[idx]!.attrSet('target', '_blank')
+    tokens[idx]!.attrSet('rel', 'noopener noreferrer')
+  }
   return defaultLink ? defaultLink(tokens, idx, options, env, self) : self.renderToken(tokens, idx, options)
 }
 

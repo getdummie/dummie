@@ -2,6 +2,14 @@
 import { highlightVersion, renderMarkdown } from '@/lib/markdown'
 
 const props = defineProps<{ source: string, streaming?: boolean }>()
+const emit = defineEmits<{ openFile: [path: string] }>()
+
+function onClick(e: MouseEvent) {
+  const a = (e.target as HTMLElement).closest<HTMLAnchorElement>('a[data-file]')
+  if (!a) return
+  e.preventDefault()
+  emit('openFile', a.dataset.file!)
+}
 
 const html = computed(() => {
   void highlightVersion.value
@@ -11,7 +19,7 @@ const html = computed(() => {
 
 <template>
   <!-- eslint-disable-next-line vue/no-v-html -- markdown-it runs with html disabled -->
-  <div class="agent-md" v-html="html" />
+  <div class="agent-md" @click="onClick" v-html="html" />
 </template>
 
 <style>
