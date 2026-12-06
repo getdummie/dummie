@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/labstack/echo/v5"
 
@@ -229,6 +230,19 @@ func (h *IntegrationHandler) SetGitHubToken(c *echo.Context) error {
 		return echo.NewHTTPError(http.StatusInternalServerError, "could not save the token")
 	}
 	return c.NoContent(http.StatusNoContent)
+}
+
+// @Summary     Whether a github app is configured, so the app integration can be offered
+// @Tags        integrations
+// @Produce     json
+// @Router      /integrations/github-app [get]
+func (h *IntegrationHandler) GitHubAppStatus(c *echo.Context) error {
+	_, err := h.q.GetGitHubApp(c.Request().Context())
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		log.Printf("could not read the github app: %v", err)
+		return echo.NewHTTPError(http.StatusInternalServerError, "could not read the github app")
+	}
+	return c.JSON(http.StatusOK, map[string]bool{"configured": err == nil})
 }
 
 func (h *IntegrationHandler) githubTokenRepos(ctx context.Context, row db.GetIntegrationForOwnerRow) ([]string, []string, error) {

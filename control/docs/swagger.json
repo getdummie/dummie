@@ -1743,6 +1743,15 @@
                 ]
             }
         },
+        "/integrations/github-app": {
+            "get": {
+                "responses": {},
+                "summary": "Whether a github app is configured, so the app integration can be offered",
+                "tags": [
+                    "integrations"
+                ]
+            }
+        },
         "/integrations/github/callback": {
             "get": {
                 "responses": null,

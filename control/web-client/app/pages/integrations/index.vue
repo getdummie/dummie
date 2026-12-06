@@ -55,16 +55,14 @@ const creating = ref(false)
 const nameValid = computed(() => /^[a-z0-9]+(-[a-z0-9]+)*$/.test(name.value) && name.value.length >= 3 && name.value.length <= 52)
 
 const gitlabInstances = ref<GitLabInstance[]>([])
+const githubApp = ref(false)
 
 async function openPicker() {
   error.value = null
   pickOpen.value = true
-  try {
-    gitlabInstances.value = await api.gitlabInstances()
-  }
-  catch {
-    gitlabInstances.value = []
-  }
+  const [instances, app] = await Promise.allSettled([api.gitlabInstances(), api.githubAppConfigured()])
+  gitlabInstances.value = instances.status === 'fulfilled' ? instances.value : []
+  githubApp.value = app.status === 'fulfilled' && app.value
 }
 
 const gitlabOpen = ref(false)
@@ -365,8 +363,9 @@ const failedInstall = computed(() => {
 
         <div class="mt-4">
           <button
+            v-if="githubApp"
             type="button"
-            class="flex w-full items-center gap-3 rounded-lg border border-border p-4 text-left transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            class="mb-2 flex w-full items-center gap-3 rounded-lg border border-border p-4 text-left transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             @click="pickGitHub"
           >
             <GitBranch class="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -377,7 +376,7 @@ const failedInstall = computed(() => {
           </button>
           <button
             type="button"
-            class="mt-2 flex w-full items-center gap-3 rounded-lg border border-border p-4 text-left transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            class="flex w-full items-center gap-3 rounded-lg border border-border p-4 text-left transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             @click="pickGitHubToken"
           >
             <KeyRound class="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />

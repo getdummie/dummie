@@ -387,6 +387,7 @@ func runEchoServer(ctx context.Context, host string, port int, web fs.FS, pool *
 	integ.GET("", integH.List)
 	integ.POST("", integH.Create)
 	integ.GET("/gitlab-instances", integH.ListGitLabInstances)
+	integ.GET("/github-app", integH.GitHubAppStatus)
 	integ.GET("/:id", integH.Get)
 	integ.PATCH("/:id", integH.Update)
 	integ.DELETE("/:id", integH.Delete)

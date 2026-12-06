@@ -128,6 +128,8 @@ export function useIntegrations() {
       request<void>(`/integrations/${id}/http`, json('PUT', body)),
     setGitLabToken: (id: string, token: string) =>
       request<void>(`/integrations/${id}/gitlab/token`, json('PUT', { token })),
+    githubAppConfigured: () =>
+      request<{ configured: boolean }>('/integrations/github-app').then(d => d.configured),
     gitlabInstances: () =>
       request<{ items: GitLabInstance[] }>('/integrations/gitlab-instances').then(d => d.items ?? []),
     update: (id: string, patch: { all_repos: boolean, readonly: boolean }) =>
