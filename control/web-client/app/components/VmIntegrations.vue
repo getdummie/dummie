@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { ChevronDown } from '@lucide/vue'
+import { Check, ChevronsUpDown } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
-import { Checkbox } from '@/components/ui/checkbox'
-import { Label } from '@/components/ui/label'
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
 import type { Integration } from '@/composables/useIntegrations'
@@ -131,9 +131,9 @@ async function toggle(i: Integration, on: boolean) {
 
 // An attachment reaches exactly what it names here, so a VM with nothing picked
 // reaches nothing: attaching is not itself a grant.
-async function toggleScope(i: Integration) {
-  if (open.value === i.id) {
-    open.value = null
+async function setScopeOpen(i: Integration, on: boolean) {
+  if (!on) {
+    if (open.value === i.id) open.value = null
     return
   }
   open.value = i.id
@@ -154,12 +154,17 @@ async function toggleScope(i: Integration) {
   }
 }
 
-function pick(repo: string, on: boolean) {
+function pick(repo: string) {
   const next = new Set(selected.value)
-  if (on) next.add(repo)
-  else next.delete(repo)
+  if (next.has(repo)) next.delete(repo)
+  else next.add(repo)
   selected.value = next
 }
+
+const scopeChanged = computed(() => {
+  const saved = new Set(open.value ? attached.value.get(open.value)?.repos ?? [] : [])
+  return saved.size !== selected.value.size || [...selected.value].some(r => !saved.has(r))
+})
 
 async function saveScope(i: Integration) {
   saving.value = true
@@ -269,17 +274,53 @@ async function saveScope(i: Integration) {
               </ul>
             </div>
             <div class="flex shrink-0 items-center gap-2">
-              <Button
+              <Popover
                 v-if="attached.has(i.id) && isGitHubKind(i.kind)"
-                variant="ghost"
-                size="sm"
-                class="font-mono text-xs"
-                :aria-expanded="open === i.id"
-                @click="toggleScope(i)"
+                :open="open === i.id"
+                @update:open="(v: boolean) => setScopeOpen(i, v)"
               >
-                Repositories
-                <ChevronDown class="size-3.5" :class="open === i.id && 'rotate-180'" aria-hidden="true" />
-              </Button>
+                <PopoverTrigger as-child>
+                  <Button variant="outline" size="sm" class="font-mono text-xs" :aria-label="`Repositories ${vmName} can reach through ${i.name}`">
+                    {{ reachable(i).length ? `${reachable(i).length} ${reachable(i).length === 1 ? 'repository' : 'repositories'}` : 'Repositories' }}
+                    <ChevronsUpDown class="size-3.5" aria-hidden="true" />
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent align="end" class="w-[min(20rem,calc(100vw-2rem))] p-0">
+                  <div v-if="choicesLoading" class="space-y-2 p-3" aria-busy="true">
+                    <Skeleton v-for="n in 3" :key="n" class="h-4 w-48" aria-hidden="true" />
+                  </div>
+                  <p v-else-if="!choices[i.id]?.length" class="p-3 text-xs text-muted-foreground">
+                    <template v-if="i.kind === 'github-token'">This token reaches no repositories. Change its access on GitHub.</template>
+                    <template v-else>This integration covers no repositories yet. Select some on its own page first.</template>
+                  </p>
+                  <template v-else>
+                    <Command>
+                      <CommandInput placeholder="Search repositories…" />
+                      <CommandList>
+                        <CommandEmpty>No matching repository.</CommandEmpty>
+                        <CommandGroup>
+                          <CommandItem
+                            v-for="repo in choices[i.id]"
+                            :key="repo"
+                            :value="repo"
+                            class="gap-2 font-mono text-xs"
+                            @select="pick(repo)"
+                          >
+                            <Check class="size-3.5" :class="selected.has(repo) ? 'opacity-100' : 'opacity-0'" aria-hidden="true" />
+                            <span class="truncate">{{ repo }}</span>
+                          </CommandItem>
+                        </CommandGroup>
+                      </CommandList>
+                    </Command>
+                    <div class="flex items-center justify-between gap-2 border-t border-border p-2">
+                      <span class="px-1 text-xs text-muted-foreground">{{ selected.size }} selected</span>
+                      <Button size="sm" class="font-mono text-xs" :disabled="saving || !scopeChanged" @click="saveScope(i)">
+                        {{ saving ? 'Saving…' : 'Save' }}
+                      </Button>
+                    </div>
+                  </template>
+                </PopoverContent>
+              </Popover>
               <Switch
                 :model-value="attached.has(i.id)"
                 :disabled="busy[i.id] || !i.connected || !!blockedBy(i)"
@@ -289,35 +330,6 @@ async function saveScope(i: Integration) {
             </div>
           </div>
 
-          <div v-if="open === i.id" class="mt-3 rounded-md bg-muted/40 p-3">
-            <p class="text-xs text-muted-foreground">
-              Pick repositories to grant access to this VM
-            </p>
-            <div v-if="choicesLoading" class="mt-2.5 space-y-2" aria-busy="true">
-              <Skeleton v-for="n in 3" :key="n" class="h-4 w-48" aria-hidden="true" />
-            </div>
-            <p v-else-if="!choices[i.id]?.length" class="mt-2.5 text-xs text-muted-foreground">
-              <template v-if="i.kind === 'github-token'">This token reaches no repositories. Change its access on GitHub.</template>
-              <template v-else>This integration covers no repositories yet. Select some on its own page first.</template>
-            </p>
-            <template v-else>
-              <ul class="mt-2.5 space-y-2">
-                <li v-for="repo in choices[i.id]" :key="repo" class="flex items-center gap-2.5">
-                  <Checkbox
-                    :id="`vm-scope-${i.id}-${repo}`"
-                    :model-value="selected.has(repo)"
-                    @update:model-value="(v: boolean) => pick(repo, v)"
-                  />
-                  <Label :for="`vm-scope-${i.id}-${repo}`" class="font-mono text-xs font-normal">
-                    {{ repo }}
-                  </Label>
-                </li>
-              </ul>
-              <Button size="sm" class="mt-3 font-mono text-xs" :disabled="saving" @click="saveScope(i)">
-                {{ saving ? 'Saving…' : 'Save' }}
-              </Button>
-            </template>
-          </div>
         </li>
       </ul>
 
