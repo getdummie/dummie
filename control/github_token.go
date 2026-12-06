@@ -99,24 +99,30 @@ func checkGitHubToken(ctx context.Context, token string) (string, error) {
 	return user.Login, nil
 }
 
-func listGitHubTokenRepos(ctx context.Context, token string) ([]string, error) {
-	var out []string
+// listGitHubTokenRepos splits private from public: a fine-grained token can
+// read every public repository, whatever it was granted.
+func listGitHubTokenRepos(ctx context.Context, token string) (private, public []string, err error) {
 	for page := 1; page <= githubTokenRepoPages; page++ {
 		var repos []struct {
 			FullName string `json:"full_name"`
+			Private  bool   `json:"private"`
 		}
 		q := url.Values{"per_page": {"100"}, "page": {fmt.Sprint(page)}, "sort": {"full_name"}}
 		if _, err := githubAPIGet(ctx, "/user/repos?"+q.Encode(), token, &repos); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		for _, r := range repos {
-			out = append(out, r.FullName)
+			if r.Private {
+				private = append(private, r.FullName)
+			} else {
+				public = append(public, r.FullName)
+			}
 		}
 		if len(repos) < 100 {
 			break
 		}
 	}
-	return out, nil
+	return private, public, nil
 }
 
 func githubTokenCheckError(err error) error {
@@ -225,24 +231,24 @@ func (h *IntegrationHandler) SetGitHubToken(c *echo.Context) error {
 	return c.NoContent(http.StatusNoContent)
 }
 
-func (h *IntegrationHandler) githubTokenRepos(ctx context.Context, row db.GetIntegrationForOwnerRow) ([]string, error) {
+func (h *IntegrationHandler) githubTokenRepos(ctx context.Context, row db.GetIntegrationForOwnerRow) ([]string, []string, error) {
 	if h.sealer == nil {
-		return nil, echo.NewHTTPError(http.StatusServiceUnavailable, "token integrations are not enabled on this server")
+		return nil, nil, echo.NewHTTPError(http.StatusServiceUnavailable, "token integrations are not enabled on this server")
 	}
 	token, err := h.sealer.open(row.TokenEnc, githubTokenAAD(row.OwnerID))
 	if err != nil {
 		log.Printf("could not open the token of integration %s: %v", domainIDString(row.ID), err)
-		return nil, echo.NewHTTPError(http.StatusInternalServerError, "the stored token could not be decrypted; set it again")
+		return nil, nil, echo.NewHTTPError(http.StatusInternalServerError, "the stored token could not be decrypted; set it again")
 	}
-	repos, err := listGitHubTokenRepos(ctx, token)
+	private, public, err := listGitHubTokenRepos(ctx, token)
 	if err != nil {
 		log.Printf("could not list the repositories of integration %s: %v", domainIDString(row.ID), err)
 		if errors.Is(err, errGitHubTokenRejected) {
-			return nil, echo.NewHTTPError(http.StatusConflict, "github rejected the stored token; replace it")
+			return nil, nil, echo.NewHTTPError(http.StatusConflict, "github rejected the stored token; replace it")
 		}
-		return nil, echo.NewHTTPError(http.StatusBadGateway, "github could not be asked which repositories this token reaches")
+		return nil, nil, echo.NewHTTPError(http.StatusBadGateway, "github could not be asked which repositories this token reaches")
 	}
-	return repos, nil
+	return private, public, nil
 }
 
 // githubTokenGrant answers the broker for a vm holding github token

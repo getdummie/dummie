@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Check, ChevronsUpDown } from '@lucide/vue'
+import { Check, ChevronsUpDown, Info } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -34,6 +34,7 @@ const busy = ref<Record<string, boolean>>({})
 
 const open = ref<string | null>(null)
 const choices = ref<Record<string, string[]>>({})
+const publicChoices = ref<Record<string, Set<string>>>({})
 const choicesLoading = ref(false)
 const selected = ref<Set<string>>(new Set())
 const saving = ref(false)
@@ -54,9 +55,10 @@ function loadChoices(id: string): Promise<void> {
   const pending = inflight.get(id)
   if (pending) return pending
 
-  const p = api.availableRepos(id)
-    .then((repos) => {
-      choices.value = { ...choices.value, [id]: repos }
+  const p = api.repoChoices(id)
+    .then(({ items, public: pub }) => {
+      publicChoices.value = { ...publicChoices.value, [id]: new Set(pub) }
+      choices.value = { ...choices.value, [id]: items }
     })
     .finally(() => inflight.delete(id))
   inflight.set(id, p)
@@ -152,6 +154,14 @@ async function setScopeOpen(i: Integration, on: boolean) {
   finally {
     choicesLoading.value = false
   }
+}
+
+function privateRepos(id: string): string[] {
+  return (choices.value[id] ?? []).filter(r => !publicChoices.value[id]?.has(r))
+}
+
+function publicRepos(id: string): string[] {
+  return (choices.value[id] ?? []).filter(r => publicChoices.value[id]?.has(r))
 }
 
 function pick(repo: string) {
@@ -298,9 +308,39 @@ async function saveScope(i: Integration) {
                       <CommandInput placeholder="Search repositories…" />
                       <CommandList>
                         <CommandEmpty>No matching repository.</CommandEmpty>
-                        <CommandGroup>
+                        <CommandGroup v-if="privateRepos(i.id).length" :heading="publicRepos(i.id).length ? 'Private' : undefined">
                           <CommandItem
-                            v-for="repo in choices[i.id]"
+                            v-for="repo in privateRepos(i.id)"
+                            :key="repo"
+                            :value="repo"
+                            class="gap-2 font-mono text-xs"
+                            @select="pick(repo)"
+                          >
+                            <Check class="size-3.5" :class="selected.has(repo) ? 'opacity-100' : 'opacity-0'" aria-hidden="true" />
+                            <span class="truncate">{{ repo }}</span>
+                          </CommandItem>
+                        </CommandGroup>
+                        <CommandGroup v-if="publicRepos(i.id).length">
+                          <div class="flex items-center gap-1 px-2 py-1.5 text-xs font-medium text-muted-foreground">
+                            Public
+                            <Popover>
+                              <PopoverTrigger as-child>
+                                <button
+                                  type="button"
+                                  class="rounded-sm p-0.5 hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+                                  aria-label="Why public repositories are listed"
+                                >
+                                  <Info class="size-3.5" aria-hidden="true" />
+                                </button>
+                              </PopoverTrigger>
+                              <PopoverContent side="top" class="w-64 p-3 text-xs">
+                                Fine-grained tokens can read every public repository, so these show up too.
+                                Pushing still works only where the token was granted write access.
+                              </PopoverContent>
+                            </Popover>
+                          </div>
+                          <CommandItem
+                            v-for="repo in publicRepos(i.id)"
                             :key="repo"
                             :value="repo"
                             class="gap-2 font-mono text-xs"

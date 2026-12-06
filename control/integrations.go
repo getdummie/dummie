@@ -293,11 +293,12 @@ func (h *IntegrationHandler) ListAvailableRepos(c *echo.Context) error {
 		return notFoundOr(err, "no such integration", "could not read the integration")
 	}
 	if row.Kind == integrationKindGitHubToken {
-		items, err := h.githubTokenRepos(ctx, row)
+		private, public, err := h.githubTokenRepos(ctx, row)
 		if err != nil {
 			return err
 		}
-		return c.JSON(http.StatusOK, map[string]any{"items": items})
+		items := append(append(make([]string, 0, len(private)+len(public)), private...), public...)
+		return c.JSON(http.StatusOK, map[string]any{"items": items, "public": public})
 	}
 	if err := githubOnly(row.Kind); err != nil {
 		return err

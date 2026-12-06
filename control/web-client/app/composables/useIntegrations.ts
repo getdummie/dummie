@@ -140,6 +140,9 @@ export function useIntegrations() {
       request<{ url: string }>(`/integrations/${id}/github/manage`).then(d => d.url),
     availableRepos: (id: string) =>
       request<{ items: string[] }>(`/integrations/${id}/available-repos`).then(d => d.items ?? []),
+    repoChoices: (id: string) =>
+      request<{ items?: string[], public?: string[] }>(`/integrations/${id}/available-repos`)
+        .then(d => ({ items: d.items ?? [], public: d.public ?? [] })),
     setRepos: (id: string, repos: string[]) =>
       request<void>(`/integrations/${id}/repos`, json('PUT', { repos })),
 
