@@ -22,6 +22,7 @@ RUN set -ex \
     iproute2 \
     openssh-server \
     ethtool \
+    ncdu \
     python3 \
     htop \
     btop \
