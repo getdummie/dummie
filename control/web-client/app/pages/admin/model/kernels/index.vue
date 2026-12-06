@@ -37,7 +37,7 @@ const withdrawnColumns: DataTableColumn[] = [
 ]
 
 definePageMeta({ middleware: ['auth', 'admin'] })
-useHead({ title: 'dummie — admin · kernels' })
+useHead({ title: 'admin · kernels' })
 
 interface KernelRow {
   id: string

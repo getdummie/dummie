@@ -8,7 +8,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
 
 definePageMeta({ middleware: ['auth'] })
-useHead({ title: 'dummie — settings' })
+useHead({ title: 'settings' })
 
 interface Profile {
   id: string

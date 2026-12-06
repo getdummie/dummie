@@ -81,7 +81,7 @@ const error = ref<string | null>(null)
 const actionError = ref<string | null>(null)
 
 useHead(() => ({
-  title: vm.value ? `dummie — admin · vm · ${vm.value.name || vm.value.vm_id}` : 'dummie — admin · vm',
+  title: vm.value ? `admin · vm · ${vm.value.name || vm.value.vm_id}` : 'admin · vm',
 }))
 
 async function readMessage(res: Response): Promise<string | null> {

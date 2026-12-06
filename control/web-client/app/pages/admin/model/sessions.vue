@@ -25,7 +25,7 @@ const columns: DataTableColumn[] = [
 ]
 
 definePageMeta({ middleware: ['auth', 'admin'] })
-useHead({ title: 'dummie — admin · sessions' })
+useHead({ title: 'admin · sessions' })
 
 interface TokenRow {
   id: string

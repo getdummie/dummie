@@ -7,7 +7,7 @@ import { Label } from '@/components/ui/label'
 import { safeRedirect } from '@/lib/redirect'
 
 definePageMeta({ middleware: 'guest' })
-useHead({ title: 'dummie — sign in' })
+useHead({ title: 'sign in' })
 
 const { signin } = useAuth()
 const route = useRoute()

@@ -8,7 +8,7 @@ import { Switch } from '@/components/ui/switch'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 
 definePageMeta({ middleware: ['auth', 'admin'] })
-useHead({ title: 'dummie — admin · settings' })
+useHead({ title: 'admin · settings' })
 
 type SettingKind = 'bool' | 'string' | 'secret'
 

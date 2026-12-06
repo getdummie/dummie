@@ -32,7 +32,7 @@ const columns: DataTableColumn[] = [
 
 
 definePageMeta({ middleware: ['auth', 'admin'] })
-useHead({ title: 'dummie — admin · users' })
+useHead({ title: 'admin · users' })
 
 interface AdminUser {
   id: string

@@ -127,8 +127,8 @@ const actionError = ref<string | null>(null)
 
 useHead(() => ({
   title: client.value
-    ? `dummie — admin · client · ${client.value.hostname || client.value.machine_id}`
-    : 'dummie — admin · client',
+    ? `admin · client · ${client.value.hostname || client.value.machine_id}`
+    : 'admin · client',
 }))
 
 async function readMessage(res: Response): Promise<string | null> {

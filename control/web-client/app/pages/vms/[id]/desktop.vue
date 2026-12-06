@@ -15,7 +15,7 @@ const message = ref<string | null>(null)
 const desktop = useTemplateRef<InstanceType<typeof VmDesktop>>('desktop')
 
 useHead(() => ({
-  title: vm.value ? `dummie — desktop · ${vm.value.name || vm.value.vm_id}` : 'dummie — desktop',
+  title: vm.value ? `${vm.value.name || vm.value.vm_id} · desktop` : 'desktop',
 }))
 
 const connection = computed(() => {

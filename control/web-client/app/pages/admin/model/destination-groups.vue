@@ -21,7 +21,7 @@ import type { DataTableColumn } from '@/lib/table'
 import { blankTarget, targetToForm, toTargetPayload, type DestinationGroup, type TargetForm } from '@/lib/targets'
 
 definePageMeta({ middleware: ['auth', 'admin'] })
-useHead({ title: 'dummie — admin · destination groups' })
+useHead({ title: 'admin · destination groups' })
 
 const columns: DataTableColumn[] = [
   { key: 'name', label: 'Name' },

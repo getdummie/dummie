@@ -26,7 +26,7 @@ import { formToRecipeTarget, recipeSummary, recipeTargetToForm, type Recipe, typ
 import { blankTarget, type DestinationGroup, type TargetForm } from '@/lib/targets'
 
 definePageMeta({ middleware: ['auth'] })
-useHead({ title: 'dummie — recipes' })
+useHead({ title: 'recipes' })
 
 interface Option { id: string, name: string }
 

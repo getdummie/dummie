@@ -35,7 +35,7 @@ const loading = ref(true)
 const error = ref<string | null>(null)
 
 useHead(() => ({
-  title: user.value ? `dummie — admin · ${user.value.username}` : 'dummie — admin · user',
+  title: user.value ? `admin · ${user.value.username}` : 'admin · user',
 }))
 
 async function readMessage(res: Response): Promise<string | null> {

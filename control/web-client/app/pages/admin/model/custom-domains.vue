@@ -16,7 +16,7 @@ import { TableCell, TableRow } from '@/components/ui/table'
 import type { DataTableColumn } from '@/lib/table'
 
 definePageMeta({ middleware: ['auth', 'admin'] })
-useHead({ title: 'dummie — admin · custom domains' })
+useHead({ title: 'admin · custom domains' })
 
 const domainColumns: DataTableColumn[] = [
   { key: 'domain', label: 'Domain' },

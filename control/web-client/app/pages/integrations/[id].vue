@@ -38,7 +38,7 @@ function vmRepos(vm: IntegrationVM): string[] {
   return vm.repos ?? []
 }
 
-useHead(() => ({ title: `dummie — ${item.value?.name ?? 'integration'}` }))
+useHead(() => ({ title: `${item.value?.name ?? 'integration'}` }))
 
 async function load() {
   loading.value = true

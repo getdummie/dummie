@@ -28,7 +28,7 @@ const columns: DataTableColumn[] = [
 ]
 
 definePageMeta({ middleware: ['auth', 'admin'] })
-useHead({ title: 'dummie — admin · domains' })
+useHead({ title: 'admin · domains' })
 
 interface DomainRow {
   id: string

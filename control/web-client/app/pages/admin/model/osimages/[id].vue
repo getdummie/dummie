@@ -56,7 +56,7 @@ const error = ref<string | null>(null)
 const actionError = ref<string | null>(null)
 
 useHead(() => ({
-  title: image.value ? `dummie — admin · os image · ${image.value.name}` : 'dummie — admin · os image',
+  title: image.value ? `admin · os image · ${image.value.name}` : 'admin · os image',
 }))
 
 async function readMessage(res: Response): Promise<string | null> {

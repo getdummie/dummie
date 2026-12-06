@@ -50,7 +50,7 @@ const columns: DataTableColumn[] = [
 ]
 
 definePageMeta({ middleware: ['auth'] })
-useHead({ title: 'dummie — vms' })
+useHead({ title: 'vms' })
 
 interface VM {
   id: string

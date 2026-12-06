@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 
 definePageMeta({ middleware: 'auth' })
-useHead({ title: 'dummie — dashboard' })
+useHead({ title: 'dashboard' })
 
 interface DashboardVM {
   id: string

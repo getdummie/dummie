@@ -34,7 +34,7 @@ const columns: DataTableColumn[] = [
 ]
 
 definePageMeta({ middleware: ['auth', 'admin'] })
-useHead({ title: 'dummie — admin · vms' })
+useHead({ title: 'admin · vms' })
 
 interface VMRow {
   id: string

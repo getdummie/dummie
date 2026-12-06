@@ -40,7 +40,7 @@ const error = ref<string | null>(null)
 const actionError = ref<string | null>(null)
 
 useHead(() => ({
-  title: kernel.value ? `dummie — admin · kernel · ${kernel.value.name}` : 'dummie — admin · kernel',
+  title: kernel.value ? `admin · kernel · ${kernel.value.name}` : 'admin · kernel',
 }))
 
 async function readMessage(res: Response): Promise<string | null> {

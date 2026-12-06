@@ -2,7 +2,7 @@
 import { ArrowLeft } from '@lucide/vue'
 
 definePageMeta({ middleware: ['auth', 'admin'] })
-useHead({ title: 'dummie — admin · llm usage' })
+useHead({ title: 'admin · llm usage' })
 
 const route = useRoute()
 const id = computed(() => String(route.params.id))

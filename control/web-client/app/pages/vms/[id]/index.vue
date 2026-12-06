@@ -77,7 +77,7 @@ const error = ref<string | null>(null)
 const actionError = ref<string | null>(null)
 
 useHead(() => ({
-  title: vm.value ? `dummie — vm · ${vm.value.name || vm.value.vm_id}` : 'dummie — vm',
+  title: vm.value ? (vm.value.name || vm.value.vm_id) : 'vm',
 }))
 
 type BadgeVariant = 'default' | 'secondary' | 'outline' | 'destructive'

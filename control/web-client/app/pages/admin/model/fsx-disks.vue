@@ -16,7 +16,7 @@ import { TableCell, TableRow } from '@/components/ui/table'
 import type { DataTableColumn } from '@/lib/table'
 
 definePageMeta({ middleware: ['auth', 'admin'] })
-useHead({ title: 'dummie — admin · fsx disks' })
+useHead({ title: 'admin · fsx disks' })
 
 const columns: DataTableColumn[] = [
   { key: 'volume', label: 'Volume' },

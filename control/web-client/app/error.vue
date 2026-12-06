@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 
 const props = defineProps<{ error: NuxtError }>()
 
-useHead({ title: () => `dummie — ${props.error.statusCode || 'error'}` })
+useHead({ title: () => `${props.error.statusCode || 'error'}` })
 
 const message = computed(() => {
   if (props.error.statusCode === 401) return 'You do not have access to this area.'

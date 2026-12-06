@@ -42,7 +42,7 @@ const networkProps = computed(() => ({
 const deniedCount = computed(() => network.denied.filter(d => !deniedCovered(d, network.targets)).length)
 
 useHead(() => ({
-  title: vm.value ? `dummie — console · ${vm.value.name || vm.value.vm_id}` : 'dummie — console',
+  title: vm.value ? `${vm.value.name || vm.value.vm_id} · console` : 'console',
 }))
 
 const statusLabel = computed(() => ({

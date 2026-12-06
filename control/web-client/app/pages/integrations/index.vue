@@ -22,7 +22,7 @@ import type { HTTPProxyForm } from '@/components/HttpProxyFields.vue'
 import { emptyProxyForm, proxyFormBody, proxyFormValid } from '@/components/HttpProxyFields.vue'
 
 definePageMeta({ middleware: ['auth'] })
-useHead({ title: 'dummie — integrations' })
+useHead({ title: 'integrations' })
 
 const api = useIntegrations()
 

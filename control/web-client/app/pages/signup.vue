@@ -7,7 +7,7 @@ import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
 
 definePageMeta({ middleware: 'guest' })
-useHead({ title: 'dummie — create account' })
+useHead({ title: 'create account' })
 
 const { signup, signupEnabled } = useAuth()
 

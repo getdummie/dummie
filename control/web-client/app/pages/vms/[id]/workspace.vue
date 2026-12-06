@@ -28,6 +28,7 @@ const { authFetch } = useAuth()
 const current = ref<WorkspaceLayout | null>(null)
 const layouts = ref<WorkspaceLayout[]>([])
 const shared = ref(false)
+const vmName = ref<string | null>(null)
 const locked = computed(() => shared.value || !!current.value?.builtin)
 const loadError = ref<string | null>(null)
 const items = computed(() => current.value?.layout.items ?? [])
@@ -48,7 +49,7 @@ const ws = useAgentWorkspace(() => id.value, reveal)
 provide(agentWorkspaceKey, reactive(ws))
 const { phase, error, harnessInfo, install, title, statusLabel } = ws
 
-useHead(() => ({ title: `dummie — workspace · ${title.value}` }))
+useHead(() => ({ title: vmName.value ? `${vmName.value} · workspace` : 'workspace' }))
 
 async function readMessage(res: Response) {
   const b = await res.json().catch(() => null)
@@ -73,10 +74,11 @@ async function load() {
   try {
     const [layout, vm] = await Promise.all([
       api<WorkspaceLayout>(`/vms/${id.value}/workspace`),
-      api<{ shared: boolean }>(`/vms/${id.value}`),
+      api<{ shared: boolean, name?: string, vm_id: string }>(`/vms/${id.value}`),
     ])
     current.value = layout
     shared.value = vm.shared
+    vmName.value = vm.name || vm.vm_id
     if (!shared.value) await loadLayouts()
   }
   catch (e) {

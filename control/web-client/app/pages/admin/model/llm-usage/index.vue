@@ -7,7 +7,7 @@ import { fmtCost, fmtTokens, monthOptions, type UsageByUser } from '@/lib/llm-us
 import type { DataTableColumn } from '@/lib/table'
 
 definePageMeta({ middleware: ['auth', 'admin'] })
-useHead({ title: 'dummie — admin · llm usage' })
+useHead({ title: 'admin · llm usage' })
 
 const columns: DataTableColumn[] = [
   { key: 'user', label: 'User' },

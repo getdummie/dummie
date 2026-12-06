@@ -11,7 +11,7 @@ import {
 } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 
-useHead({ title: 'dummie — system health' })
+useHead({ title: 'system health' })
 
 interface Health {
   all: boolean

@@ -28,7 +28,7 @@ const columns: DataTableColumn[] = [
 ]
 
 definePageMeta({ middleware: ['auth', 'admin'] })
-useHead({ title: 'dummie — admin · scheduled tasks' })
+useHead({ title: 'admin · scheduled tasks' })
 
 interface TaskRow {
   id: string
