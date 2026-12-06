@@ -75,6 +75,21 @@ func (h *ClientHandler) IntegrationToken(c *echo.Context) error {
 		log.Printf("could not read the integrations for %s on client %s: %v", ip, clientLabel(client), err)
 		return echo.NewHTTPError(http.StatusInternalServerError, "could not read the integrations for this vm")
 	}
+	tokenGrants, err := h.q.ListGitHubTokenGrantsForVM(ctx, db.ListGitHubTokenGrantsForVMParams{
+		ClientID: client.ID,
+		VMIP:     ip.String(),
+	})
+	if err != nil {
+		log.Printf("could not read the github token integrations for %s on client %s: %v", ip, clientLabel(client), err)
+		return echo.NewHTTPError(http.StatusInternalServerError, "could not read the integrations for this vm")
+	}
+	if len(tokenGrants) > 0 {
+		if len(grants) > 0 {
+			return echo.NewHTTPError(http.StatusConflict,
+				"this vm has both a github app and a github token integration attached; detach one")
+		}
+		return h.githubTokenGrant(c, client, ip.String(), owner, repo, req.Write, tokenGrants)
+	}
 
 	decision := h.pickGrant(ctx, grants, owner, repo, req.Write)
 	if decision.err != nil {

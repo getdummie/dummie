@@ -6,7 +6,7 @@ import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
 import type { Integration } from '@/composables/useIntegrations'
-import { proxyHost } from '@/composables/useIntegrations'
+import { isGitHubKind, proxyHost } from '@/composables/useIntegrations'
 
 // domain is the fleet domain; each integration answers at <name>.int.<domain>.
 const props = defineProps<{ vmId: string, vmName: string, domain: string, shared?: boolean }>()
@@ -76,7 +76,7 @@ async function load() {
     // Warm the github call while the user is still reading, so opening the
     // editor does not wait on it. A failure here is not worth surfacing: the
     // open path reports it and retries.
-    for (const i of list.filter(x => x.connected && x.kind === 'github')) loadChoices(i.id).catch(() => {})
+    for (const i of list.filter(x => x.connected && isGitHubKind(x.kind))) loadChoices(i.id).catch(() => {})
   }
   catch (e) {
     error.value = e instanceof Error ? e.message : 'Could not load the integrations'
@@ -99,6 +99,12 @@ const usageHosts = computed(() => {
   }
   return [...out].map(([host, gitlab]) => ({ host, gitlab }))
 })
+
+// The other github kind already attached here, which this one cannot join.
+function blockedBy(i: Integration): VMIntegration | undefined {
+  if (!isGitHubKind(i.kind) || attached.value.has(i.id)) return undefined
+  return [...attached.value.values()].find(a => isGitHubKind(a.kind) && a.kind !== i.kind)
+}
 
 function reachable(i: Integration) {
   return attached.value.get(i.id)?.repos ?? []
@@ -235,6 +241,10 @@ async function saveScope(i: Integration) {
               <p v-if="!i.connected" class="mt-0.5 text-xs text-muted-foreground">
                 No GitHub account connected yet, so it grants nothing.
               </p>
+              <p v-else-if="blockedBy(i)" class="mt-0.5 text-xs text-muted-foreground">
+                Detach <span class="font-mono">{{ blockedBy(i)?.name }}</span> first: a VM can use either the
+                GitHub app or a GitHub token, not both.
+              </p>
               <p v-else-if="!attached.has(i.id)" class="mt-0.5 text-xs text-muted-foreground">
                 Not attached.
               </p>
@@ -260,7 +270,7 @@ async function saveScope(i: Integration) {
             </div>
             <div class="flex shrink-0 items-center gap-2">
               <Button
-                v-if="attached.has(i.id) && i.kind === 'github'"
+                v-if="attached.has(i.id) && isGitHubKind(i.kind)"
                 variant="ghost"
                 size="sm"
                 class="font-mono text-xs"
@@ -272,7 +282,7 @@ async function saveScope(i: Integration) {
               </Button>
               <Switch
                 :model-value="attached.has(i.id)"
-                :disabled="busy[i.id] || !i.connected"
+                :disabled="busy[i.id] || !i.connected || !!blockedBy(i)"
                 :aria-label="`Give ${vmName} access to ${i.name}`"
                 @update:model-value="(v: boolean) => toggle(i, v)"
               />
@@ -287,7 +297,8 @@ async function saveScope(i: Integration) {
               <Skeleton v-for="n in 3" :key="n" class="h-4 w-48" aria-hidden="true" />
             </div>
             <p v-else-if="!choices[i.id]?.length" class="mt-2.5 text-xs text-muted-foreground">
-              This integration covers no repositories yet. Select some on its own page first.
+              <template v-if="i.kind === 'github-token'">This token reaches no repositories. Change its access on GitHub.</template>
+              <template v-else>This integration covers no repositories yet. Select some on its own page first.</template>
             </p>
             <template v-else>
               <ul class="mt-2.5 space-y-2">

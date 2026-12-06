@@ -49,7 +49,7 @@ async function load() {
     attachedVMs.value = a
     vms.value = v
     if (i.kind === 'http') resetProxyForm(i)
-    if (i.kind === 'github' && i.connected) await loadAvailable()
+    if ((i.kind === 'github' && i.connected) || i.kind === 'github-token') await loadAvailable()
   }
   catch (e) {
     error.value = e instanceof Error ? e.message : 'Could not load the integration'
@@ -102,6 +102,7 @@ async function manageOnGitHub() {
 
 const isGitLab = computed(() => item.value?.kind === 'gitlab')
 const isHTTP = computed(() => item.value?.kind === 'http')
+const isGitHubToken = computed(() => item.value?.kind === 'github-token')
 
 const proxyForm = ref<HTTPProxyForm>(emptyProxyForm())
 const proxySaving = ref(false)
@@ -143,10 +144,13 @@ async function saveToken() {
   tokenSaved.value = false
   error.value = null
   try {
-    await api.setGitLabToken(id.value, newToken.value.trim())
+    const token = newToken.value.trim()
+    if (isGitHubToken.value) await api.setGitHubToken(id.value, token)
+    else await api.setGitLabToken(id.value, token)
     newToken.value = ''
     tokenSaved.value = true
     item.value = await api.get(id.value)
+    if (isGitHubToken.value) await loadAvailable()
   }
   catch (e) {
     error.value = e instanceof Error ? e.message : 'Could not save the token'
@@ -197,6 +201,9 @@ const usage = computed(() => {
           <template v-else>Token on </template>
           <span class="font-mono">{{ item.instance }}</span>
           (<span class="font-mono break-all">{{ item.base_url }}</span>).
+        </p>
+        <p v-else-if="isGitHubToken" class="mt-2 text-sm text-muted-foreground">
+          Personal access token for <span class="font-mono">{{ item.account }}</span> on GitHub.
         </p>
         <p v-else-if="item.connected" class="mt-2 text-sm text-muted-foreground">
           Connected to <span class="font-mono">{{ item.account }}</span> on GitHub.
@@ -281,6 +288,58 @@ const usage = computed(() => {
           </form>
           <p v-if="tokenSaved" class="mt-2 text-sm text-muted-foreground" role="status">Token replaced.</p>
         </section>
+
+        <template v-else-if="isGitHubToken">
+          <section class="mt-8 rounded-lg border border-border p-4 sm:p-6">
+            <h2 class="text-lg font-semibold tracking-tight">Token</h2>
+            <p class="mt-1 max-w-2xl text-sm text-muted-foreground">
+              Each VM reaches only the repositories picked on its own page. Calls that name no
+              repository, such as GraphQL from <span class="font-mono">gh</span>, reach whatever this
+              token can, so prefer a fine-grained token limited to the repositories you need.
+            </p>
+            <form class="mt-4 flex flex-col gap-2 sm:flex-row sm:items-end" @submit.prevent="saveToken">
+              <div class="min-w-0 flex-1 space-y-1.5">
+                <Label for="gh-new-token">New personal access token</Label>
+                <Input
+                  id="gh-new-token"
+                  v-model="newToken"
+                  type="password"
+                  placeholder="github_pat_…"
+                  spellcheck="false"
+                  autocomplete="off"
+                  class="font-mono text-sm"
+                />
+              </div>
+              <Button type="submit" variant="secondary" :disabled="tokenSaving || !newToken.trim()">
+                {{ tokenSaving ? 'Checking…' : 'Replace' }}
+              </Button>
+            </form>
+            <p v-if="tokenSaved" class="mt-2 text-sm text-muted-foreground" role="status">Token replaced.</p>
+          </section>
+
+          <section class="mt-6 rounded-lg border border-border p-4 sm:p-6">
+            <div class="flex flex-wrap items-start justify-between gap-3">
+              <h2 class="text-lg font-semibold tracking-tight">Repositories this token reaches</h2>
+              <Button variant="ghost" size="sm" :disabled="availableLoading" @click="loadAvailable">
+                <RefreshCw class="size-3.5" :class="availableLoading && 'animate-spin'" aria-hidden="true" />
+                Refresh
+              </Button>
+            </div>
+            <Alert v-if="availableError" variant="destructive" class="mt-4">
+              <AlertTitle>Could not reach GitHub</AlertTitle>
+              <AlertDescription>{{ availableError }}</AlertDescription>
+            </Alert>
+            <div v-if="availableLoading" class="mt-4 space-y-2" aria-hidden="true">
+              <Skeleton v-for="n in 3" :key="n" class="h-6 w-64" />
+            </div>
+            <p v-else-if="!available.length && !availableError" class="mt-4 text-sm text-muted-foreground">
+              This token reaches no repositories. Change its access on GitHub, then refresh.
+            </p>
+            <ul v-else class="mt-4 space-y-1.5">
+              <li v-for="repo in available" :key="repo" class="font-mono text-sm">{{ repo }}</li>
+            </ul>
+          </section>
+        </template>
 
         <section v-else class="mt-8 rounded-lg border border-border p-4 sm:p-6">
           <div class="flex flex-wrap items-start justify-between gap-3">

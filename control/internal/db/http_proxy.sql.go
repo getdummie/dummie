@@ -14,7 +14,7 @@ import (
 const createHTTPProxyIntegration = `-- name: CreateHTTPProxyIntegration :one
 INSERT INTO integrations (id, owner_id, name, kind, all_repos, proxy_target_url, proxy_methods, proxy_verify_tls, proxy_headers_enc)
 VALUES ($1, $2, $3, 'http', true, $4, $5, $6, $7)
-RETURNING id, owner_id, name, kind, installation_pk, all_repos, readonly, created_at, updated_at, gitlab_instance_id, token_enc, gitlab_username, proxy_target_url, proxy_methods, proxy_verify_tls, proxy_headers_enc
+RETURNING id, owner_id, name, kind, installation_pk, all_repos, readonly, created_at, updated_at, gitlab_instance_id, token_enc, gitlab_username, proxy_target_url, proxy_methods, proxy_verify_tls, proxy_headers_enc, token_login
 `
 
 type CreateHTTPProxyIntegrationParams struct {
@@ -56,6 +56,7 @@ func (q *Queries) CreateHTTPProxyIntegration(ctx context.Context, arg CreateHTTP
 		&i.ProxyMethods,
 		&i.ProxyVerifyTLS,
 		&i.ProxyHeadersEnc,
+		&i.TokenLogin,
 	)
 	return i, err
 }

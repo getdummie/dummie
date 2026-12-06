@@ -1802,6 +1802,24 @@
                 ]
             }
         },
+        "/integrations/{id}/github-token/token": {
+            "put": {
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": null,
+                "summary": "Replace a github token integration's personal access token",
+                "tags": [
+                    "integrations"
+                ]
+            }
+        },
         "/integrations/{id}/github/install": {
             "get": {
                 "responses": null,

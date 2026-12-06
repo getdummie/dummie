@@ -222,6 +222,7 @@ type Integration struct {
 	ProxyMethods     []string
 	ProxyVerifyTLS   bool
 	ProxyHeadersEnc  []byte
+	TokenLogin       string
 }
 
 type IntegrationRepo struct {

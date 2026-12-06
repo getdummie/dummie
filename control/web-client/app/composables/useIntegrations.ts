@@ -53,6 +53,11 @@ export interface GitLabInstance {
   updated_at: string
 }
 
+// Both answer at github.int.<domain>, so a VM may hold only one of the two.
+export function isGitHubKind(kind?: string): boolean {
+  return kind === 'github' || kind === 'github-token'
+}
+
 export interface IntegrationVM {
   id: string
   name: string
@@ -113,6 +118,10 @@ export function useIntegrations() {
     create: (name: string) => request<Integration>('/integrations', json('POST', { name })),
     createGitLab: (body: { name: string, instance_id: string, token: string, readonly: boolean }) =>
       request<Integration>('/integrations', json('POST', { kind: 'gitlab', ...body })),
+    createGitHubToken: (body: { name: string, token: string, readonly: boolean }) =>
+      request<Integration>('/integrations', json('POST', { kind: 'github-token', ...body })),
+    setGitHubToken: (id: string, token: string) =>
+      request<void>(`/integrations/${id}/github-token/token`, json('PUT', { token })),
     createHTTP: (body: HTTPProxyBody & { name: string }) =>
       request<Integration>('/integrations', json('POST', { kind: 'http', ...body })),
     updateHTTP: (id: string, body: HTTPProxyBody) =>

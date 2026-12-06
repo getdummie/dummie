@@ -85,6 +85,10 @@ func (h *IntegrationHandler) List(c *echo.Context) error {
 			dto.BaseURL = r.GitLabBaseURL.String
 			dto.Flavor = r.GitLabFlavor.String
 		}
+		if r.Kind == integrationKindGitHubToken {
+			dto.Account = r.TokenLogin
+			dto.Connected = true
+		}
 		if r.Kind == integrationKindHTTP {
 			verify := r.ProxyVerifyTLS
 			dto.Connected = true
@@ -121,6 +125,8 @@ func (h *IntegrationHandler) Create(c *echo.Context) error {
 	case "", integrationKindGitHub:
 	case integrationKindGitLab:
 		return h.createGitLab(c, owner, req.createGitLabIntegrationReq)
+	case integrationKindGitHubToken:
+		return h.createGitHubToken(c, owner, req.createGitLabIntegrationReq)
 	case integrationKindHTTP:
 		return h.createHTTPProxy(c, owner, req.Name, req.httpProxyReq)
 	default:
@@ -199,6 +205,10 @@ func (h *IntegrationHandler) Get(c *echo.Context) error {
 		dto.Instance = row.GitLabInstanceName.String
 		dto.BaseURL = row.GitLabBaseURL.String
 		dto.Flavor = row.GitLabFlavor.String
+	}
+	if row.Kind == integrationKindGitHubToken {
+		dto.Account = row.TokenLogin
+		dto.Connected = true
 	}
 	if row.Kind == integrationKindHTTP {
 		verify := row.ProxyVerifyTLS
@@ -281,6 +291,13 @@ func (h *IntegrationHandler) ListAvailableRepos(c *echo.Context) error {
 	row, err := h.q.GetIntegrationForOwner(ctx, db.GetIntegrationForOwnerParams{ID: id, OwnerID: owner})
 	if err != nil {
 		return notFoundOr(err, "no such integration", "could not read the integration")
+	}
+	if row.Kind == integrationKindGitHubToken {
+		items, err := h.githubTokenRepos(ctx, row)
+		if err != nil {
+			return err
+		}
+		return c.JSON(http.StatusOK, map[string]any{"items": items})
 	}
 	if err := githubOnly(row.Kind); err != nil {
 		return err
@@ -440,8 +457,10 @@ func (h *IntegrationHandler) SetVMRepos(c *echo.Context) error {
 	if err != nil {
 		return notFoundOr(err, "no such integration", "could not read the integration")
 	}
-	if err := githubOnly(row.Kind); err != nil {
-		return err
+	if row.Kind != integrationKindGitHubToken {
+		if err := githubOnly(row.Kind); err != nil {
+			return err
+		}
 	}
 
 	repos, err := parseRepoList(req.Repos)
@@ -559,6 +578,20 @@ func (h *IntegrationHandler) Attach(c *echo.Context) error {
 	}
 	if row.Kind == integrationKindGitHub && !row.InstallationPk.Valid {
 		return echo.NewHTTPError(http.StatusConflict, "connect a github account to this integration first")
+	}
+	if other := otherGitHubKind(row.Kind); other != "" {
+		n, err := h.q.CountVMIntegrationsOfKind(ctx, db.CountVMIntegrationsOfKindParams{VMID: vmID, Kind: other})
+		if err != nil {
+			log.Printf("could not check the github integrations of vm %s: %v", domainIDString(vmID), err)
+			return echo.NewHTTPError(http.StatusInternalServerError, "could not attach the integration")
+		}
+		if n > 0 {
+			msg := "this vm already has a github token integration; detach it first"
+			if other == integrationKindGitHub {
+				msg = "this vm already has a github app integration; detach it first"
+			}
+			return echo.NewHTTPError(http.StatusConflict, msg)
+		}
 	}
 
 	if err := h.q.AttachIntegrationToVM(ctx, db.AttachIntegrationToVMParams{

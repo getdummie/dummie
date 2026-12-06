@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { GitBranch, Globe, Plus, Trash2, TriangleAlert } from '@lucide/vue'
+import { GitBranch, Globe, KeyRound, Plus, Trash2, TriangleAlert } from '@lucide/vue'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -100,6 +100,41 @@ async function createGitLab() {
   }
   catch (e) {
     gitlabError.value = e instanceof Error ? e.message : 'Could not create the integration'
+  }
+  finally {
+    creating.value = false
+  }
+}
+
+const ghTokenOpen = ref(false)
+const ghToken = ref('')
+const ghTokenReadonly = ref(false)
+const ghTokenError = ref<string | null>(null)
+
+async function pickGitHubToken() {
+  pickOpen.value = false
+  name.value = ''
+  ghToken.value = ''
+  ghTokenReadonly.value = false
+  ghTokenError.value = null
+  await nextTick()
+  ghTokenOpen.value = true
+}
+
+async function createGitHubToken() {
+  creating.value = true
+  ghTokenError.value = null
+  try {
+    const created = await api.createGitHubToken({
+      name: name.value.trim(),
+      token: ghToken.value.trim(),
+      readonly: ghTokenReadonly.value,
+    })
+    ghTokenOpen.value = false
+    await navigateTo(`/integrations/${created.id}`)
+  }
+  catch (e) {
+    ghTokenError.value = e instanceof Error ? e.message : 'Could not create the integration'
   }
   finally {
     creating.value = false
@@ -251,6 +286,7 @@ const failedInstall = computed(() => {
               <NuxtLink :to="`/integrations/${i.id}`" class="hover:underline">{{ i.name }}</NuxtLink>
               <Badge v-if="i.kind === 'gitlab'" variant="outline" class="font-mono">{{ i.instance }}</Badge>
               <Badge v-if="i.kind === 'http'" variant="outline">HTTP proxy</Badge>
+              <Badge v-if="i.kind === 'github-token'" variant="outline">GitHub token</Badge>
               <Badge v-if="!i.connected" variant="outline">Not connected</Badge>
               <Badge v-if="i.suspended" variant="destructive">
                 <TriangleAlert class="size-3" aria-hidden="true" />
@@ -266,7 +302,7 @@ const failedInstall = computed(() => {
                   {{ i.vm_count }} {{ i.vm_count === 1 ? 'VM' : 'VMs' }}
                 </span>
               </template>
-              <template v-else-if="i.kind === 'gitlab'">
+              <template v-else-if="i.kind === 'gitlab' || i.kind === 'github-token'">
                 <span v-if="i.account" class="font-mono text-xs">{{ i.account }} ·</span>
                 <span :class="i.vm_count === 0 && 'text-foreground'">
                   {{ i.vm_count }} {{ i.vm_count === 1 ? 'VM' : 'VMs' }}
@@ -337,6 +373,17 @@ const failedInstall = computed(() => {
             <span class="min-w-0">
               <span class="block text-sm font-medium">GitHub</span>
               <span class="block text-xs text-muted-foreground">Clone private repositories from a VM.</span>
+            </span>
+          </button>
+          <button
+            type="button"
+            class="mt-2 flex w-full items-center gap-3 rounded-lg border border-border p-4 text-left transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            @click="pickGitHubToken"
+          >
+            <KeyRound class="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
+            <span class="min-w-0">
+              <span class="block text-sm font-medium">GitHub · token</span>
+              <span class="block text-xs text-muted-foreground">Use your own personal access token instead of the GitHub app.</span>
             </span>
           </button>
           <button
@@ -472,6 +519,67 @@ const failedInstall = computed(() => {
       </DialogContent>
     </Dialog>
 
+    <Dialog v-model:open="ghTokenOpen">
+      <DialogContent>
+        <form @submit.prevent="createGitHubToken">
+          <DialogHeader>
+            <DialogTitle>GitHub token Integration</DialogTitle>
+            <DialogDescription>
+              Create a fine-grained token on GitHub with <span class="font-mono">Contents</span> read
+              access to the repositories you need, and write to push. A classic token needs the
+              <span class="font-mono">repo</span> scope. It stays on the control server; VMs never see it.
+            </DialogDescription>
+          </DialogHeader>
+
+          <Alert v-if="ghTokenError" variant="destructive" class="mt-4">
+            <AlertDescription>{{ ghTokenError }}</AlertDescription>
+          </Alert>
+
+          <div class="mt-4 space-y-4">
+            <div class="space-y-1.5">
+              <Label for="gh-token-integration-name">Name</Label>
+              <Input
+                id="gh-token-integration-name"
+                v-model="name"
+                placeholder="work"
+                spellcheck="false"
+                autocomplete="off"
+                class="font-mono text-sm"
+              />
+              <p class="text-xs text-muted-foreground">
+                Lowercase letters, digits and single dashes, 3 to 52 characters.
+              </p>
+            </div>
+            <div class="space-y-1.5">
+              <Label for="gh-token">Personal access token</Label>
+              <Input
+                id="gh-token"
+                v-model="ghToken"
+                type="password"
+                placeholder="github_pat_…"
+                spellcheck="false"
+                autocomplete="off"
+                class="font-mono text-sm"
+              />
+            </div>
+            <div class="flex items-center justify-between gap-3">
+              <Label for="gh-token-readonly" class="font-normal">Read-only — refuse pushes</Label>
+              <Switch id="gh-token-readonly" v-model="ghTokenReadonly" />
+            </div>
+          </div>
+
+          <DialogFooter class="mt-6">
+            <DialogClose as-child>
+              <Button type="button" variant="secondary">Cancel</Button>
+            </DialogClose>
+            <Button type="submit" :disabled="creating || !nameValid || !ghToken.trim()">
+              {{ creating ? 'Checking token…' : 'Add' }}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+
     <Dialog v-model:open="httpOpen">
       <DialogContent class="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
         <form @submit.prevent="createHTTP">
@@ -529,6 +637,9 @@ const failedInstall = computed(() => {
             </template>
             <template v-else-if="removing?.kind === 'gitlab'">
               The stored token is deleted here — revoke it on {{ flavorLabel(removing?.flavor) }} too if you no longer need it.
+            </template>
+            <template v-else-if="removing?.kind === 'github-token'">
+              The stored token is deleted here — revoke it on GitHub too if you no longer need it.
             </template>
             <template v-else>
               The app stays installed on GitHub — remove it there too if you want to revoke it
