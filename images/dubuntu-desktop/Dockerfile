@@ -322,19 +322,40 @@ alias gd="git diff"
 alias gb="git branch"
 EOF
 COPY <<'EOF' /etc/tmux.conf
-bind h select-pane -L
-bind j select-pane -D
-bind k select-pane -U
-bind l select-pane -R
+# Move between panes, vim style
+bind -r h select-pane -L
+bind -r j select-pane -D
+bind -r k select-pane -U
+bind -r l select-pane -R
 
+# Resize panes by 5 cells
+bind -r H resize-pane -L 5
+bind -r J resize-pane -D 5
+bind -r K resize-pane -U 5
+bind -r L resize-pane -R 5
+
+# Cycle through windows
 bind -r C-h previous-window
 bind -r C-l next-window
 
+# Copy mode with vi keys
 bind Enter copy-mode
-
 setw -g mode-keys vi
 bind -T copy-mode-vi v send -X begin-selection
 bind -T copy-mode-vi y send -X copy-selection-and-cancel
+
+# Time window for repeats, in ms (default 500)
+set -g repeat-time 300
+
+# Makes key presses feel snappier, especially in vim
+set -sg escape-time 10
+
+# Reload this config
+bind r source-file /etc/tmux.conf \; display-message "tmux.conf reloaded"
+
+# Splits open in the current pane's directory
+bind '"' split-window -v -c "#{pane_current_path}"
+bind %   split-window -h -c "#{pane_current_path}"
 EOF
 RUN set -ex \
   && chmod 0644 /etc/bash_aliases /etc/tmux.conf \
