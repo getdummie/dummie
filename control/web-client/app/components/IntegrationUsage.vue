@@ -13,6 +13,12 @@ const scheme = computed(() => props.scheme || 'https')
 const repo = computed(() => props.repo || (props.gitlab ? '<group>/<project>' : '<owner>/<repo>'))
 
 const cloneCmd = computed(() => `git clone ${scheme.value}://${props.host}/${repo.value}.git`)
+const gitConfig = computed(() => [
+  `[url "${scheme.value}://${props.host}/"]`,
+  '    insteadOf = https://github.com/',
+  '    insteadOf = git@github.com:',
+  '    insteadOf = ssh://git@github.com/',
+].join('\n'))
 const ghCmd = computed(() => `export GH_HOST=${props.host}\nexport GH_ENTERPRISE_TOKEN=unused`)
 
 const copied = ref<string | null>(null)
@@ -32,7 +38,20 @@ async function copy(key: string, value: string) {
 
 <template>
   <div class="space-y-3">
-    <div>
+    <div v-if="!gitlab">
+      <div class="flex items-center justify-between gap-2">
+        <p class="text-xs text-muted-foreground">
+          Add to <span class="font-mono">~/.gitconfig</span> in the VM, then use github.com URLs as usual
+        </p>
+        <Button variant="ghost" size="sm" aria-label="Copy the git config" @click="copy('gitconfig', gitConfig)">
+          <component :is="copied === 'gitconfig' ? Check : Copy" class="size-3.5" aria-hidden="true" />
+          {{ copied === 'gitconfig' ? 'Copied' : 'Copy' }}
+        </Button>
+      </div>
+      <pre class="mt-1 overflow-x-auto rounded-md bg-muted px-3 py-2 font-mono text-xs">{{ gitConfig }}</pre>
+    </div>
+
+    <div v-else>
       <div class="flex items-center justify-between gap-2">
         <p class="text-xs text-muted-foreground">Clone from inside the VM</p>
         <Button variant="ghost" size="sm" aria-label="Copy the clone command" @click="copy('clone', cloneCmd)">
