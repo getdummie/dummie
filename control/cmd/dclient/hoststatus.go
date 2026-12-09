@@ -41,7 +41,7 @@ func hostStatus(ctx context.Context, data string) []proto.ComponentStatus {
 		{proxyService, versionOf(proxyService), func(netConfig) (result, string) { return unitStatus(ctx, proxyService) }},
 		{dpipeService, versionOf(dpipeService), func(netConfig) (result, string) { return unitStatus(ctx, dpipeService) }},
 		{intproxyService, versionOf(intproxyService), func(netConfig) (result, string) { return checkIntproxy() }},
-		{"docker", nil, withCfg(dockerStatus)},
+		{"docker", nil, func(netConfig) (result, string) { return dockerStatus() }},
 		{vectorService, nil, func(netConfig) (result, string) { return checkVector() }},
 		{"suricata", nil, withCfg(suricataStatus)},
 		{"coredns", nil, withCfg(corednsStatus)},

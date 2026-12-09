@@ -17,6 +17,7 @@ import (
 
 	"github.com/google/nftables"
 	"github.com/urfave/cli/v3"
+	"gopkg.in/yaml.v3"
 )
 
 type result int
@@ -46,6 +47,8 @@ type check struct {
 var checks = []check{
 	{"os is linux", checkLinux},
 	{"distribution is supported", checkDistro},
+	// Before any check that calls defaultDataDir, which creates /var/lib/dclient.
+	{"configured data_dir exists", checkConfiguredDataDir},
 	{"qemu is installed", checkQEMU},
 	{"qemu-img is installed", checkQEMUImg},
 	{"fsx volumes can be mounted", checkNFSClient},
@@ -59,7 +62,7 @@ var checks = []check{
 	{"nftables is usable", checkNftables},
 	{"ip forwarding is enabled", checkForwarding},
 	{"an uplink for egress exists", checkUplink},
-	{"docker is installed and running", checkDocker},
+	{"docker is installed and running", dockerStatus},
 	{"nfqueue matches the suricata configuration", checkQueues},
 	{"the suricata container is running", checkSuricata},
 	{"the coredns container is running", checkCoreDNS},
@@ -543,29 +546,16 @@ func checkUplink() (result, string) {
 	return pass, name
 }
 
-func checkDocker() (result, string) {
-	cfg, err := loadNetConfig(defaultDataDir())
-	if err != nil {
-		return warn, "could not read the network config: " + err.Error()
-	}
-	return dockerStatus(cfg)
-}
-
-func dockerStatus(cfg netConfig) (result, string) {
-	missing := warn
-	if cfg.Suricata {
-		missing = fail
-	}
-
+func dockerStatus() (result, string) {
 	docker, err := exec.LookPath("docker")
 	if err != nil {
-		return missing, "docker is not on PATH; suricata and coredns run as containers"
+		return fail, "docker is not on PATH; suricata and coredns run as containers"
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	out, err := exec.CommandContext(ctx, docker, "version", "-f", "{{.Server.Version}}").CombinedOutput()
 	if err != nil {
-		return missing, "the docker daemon is not reachable (" + strings.TrimSpace(string(out)) +
+		return fail, "the docker daemon is not reachable (" + strings.TrimSpace(string(out)) +
 			"); start it with systemctl start docker"
 	}
 	return pass, "docker " + strings.TrimSpace(string(out)) + " at " + docker
@@ -626,6 +616,42 @@ func checkDockerCompat() (result, string) {
 		return warn, reason
 	}
 	return pass, reason
+}
+
+func checkConfiguredDataDir() (result, string) {
+	dir, err := configuredDataDir()
+	if err != nil {
+		return warn, "could not read data_dir from " + configPath + ": " + err.Error()
+	}
+	source := "data_dir in " + configPath
+	if dir == "" {
+		dir, source = "/var/lib/dclient", "the default data_dir"
+	}
+	info, err := os.Stat(dir)
+	switch {
+	case os.IsNotExist(err):
+		return warn, dir + " (" + source + ") does not exist; serve will create it, root-owned with mode 0700"
+	case err != nil:
+		return warn, "cannot stat " + dir + ": " + err.Error()
+	case !info.IsDir():
+		return fail, dir + " (" + source + ") is not a directory"
+	}
+	return pass, dir + " (" + source + ")"
+}
+
+func configuredDataDir() (string, error) {
+	b, err := os.ReadFile(configPath)
+	if os.IsNotExist(err) {
+		return "", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	var cfg Config
+	if err := yaml.Unmarshal(b, &cfg); err != nil {
+		return "", err
+	}
+	return cfg.DataDir, nil
 }
 
 func checkDataDir() (result, string) {
