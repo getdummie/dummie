@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // The VM's allowed and denied destinations, shared by /vms/[id] and the agent's
 // network tab; it loads and edits them on its own.
+import { createReusableTemplate } from '@vueuse/core'
 import { Check, ClockPlus, Globe, Layers, Pencil, Pin, Plus, RefreshCw, Trash2 } from '@lucide/vue'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -707,14 +708,127 @@ async function removeTarget(t: TargetRecord) {
     removing.value = null
   }
 }
+
+const [DefineHosts, HostList] = createReusableTemplate<{ hosts: TargetActivity['hosts'], hidden: number, rowId: string }>()
+const [DefineGroupActions, GroupActions] = createReusableTemplate<{ g: VmGroup }>()
+const [DefineTargetActions, TargetActions] = createReusableTemplate<{ t: TargetRecord }>()
+
+function targetMeta(t: TargetRecord) {
+  const parts = [matchedOn(t)]
+  const ports = portsLabel(t)
+  parts.push(t.transport ? `${t.transport} ${ports}` : `ports ${ports}`)
+  if (activityAvailable.value) parts.push(`last connected ${lastConnected(t)}`)
+  return parts.join(' · ')
+}
+
+function groupMeta(g: VmGroup) {
+  const parts = [`group · ${g.entries.length} ${g.entries.length === 1 ? 'entry' : 'entries'}`]
+  if (activityAvailable.value) parts.push(`last connected ${lastConnected(g)}`)
+  return parts.join(' · ')
+}
 </script>
 
 <template>
-  <div class="flex flex-col gap-4">
+  <div class="@container flex flex-col gap-4">
+  <TooltipProvider :delay-duration="150">
+  <DefineHosts v-slot="{ hosts, hidden, rowId }">
+    <ul v-if="hosts.length" class="mt-1 space-y-0.5 text-xs text-muted-foreground">
+      <li v-for="h in hosts" :key="h.host" class="break-all">
+        {{ h.host }} <span class="whitespace-nowrap">· {{ timeAgo(h.last_seen) }}</span>
+      </li>
+      <li v-if="hidden">
+        <button type="button" class="underline-offset-2 hover:underline" @click="expandedHosts.add(rowId)">
+          +{{ hidden }} more
+        </button>
+      </li>
+    </ul>
+  </DefineHosts>
+
+  <DefineGroupActions v-slot="{ g }">
+    <div v-if="timeLeft(g.expires_at) !== 'overdue'" class="flex shrink-0 items-center justify-end gap-1">
+      <Tooltip v-if="g.expires_at">
+        <TooltipTrigger as-child>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            :disabled="makingPermanent === g.id"
+            :aria-label="`Keep group ${g.name} permanently`"
+            @click="makeGroupPermanent(g)"
+          >
+            <Pin :class="['size-4', makingPermanent === g.id && 'animate-pulse']" aria-hidden="true" />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent>Keep permanently</TooltipContent>
+      </Tooltip>
+      <Tooltip>
+        <TooltipTrigger as-child>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            class="text-destructive hover:text-destructive"
+            :disabled="removing === g.id"
+            :aria-label="`Remove group ${g.name}`"
+            @click="detachGroup(g)"
+          >
+            <Trash2 :class="['size-4', removing === g.id && 'animate-pulse']" aria-hidden="true" />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent>Remove</TooltipContent>
+      </Tooltip>
+    </div>
+  </DefineGroupActions>
+
+  <DefineTargetActions v-slot="{ t }">
+    <div v-if="timeLeft(t.expires_at) !== 'overdue'" class="flex shrink-0 items-center justify-end gap-1">
+      <Tooltip v-if="t.expires_at">
+        <TooltipTrigger as-child>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            :disabled="makingPermanent === t.id"
+            :aria-label="`Allow ${t.destination} permanently`"
+            @click="makePermanent(t)"
+          >
+            <Pin :class="['size-4', makingPermanent === t.id && 'animate-pulse']" aria-hidden="true" />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent>Allow permanently</TooltipContent>
+      </Tooltip>
+      <Tooltip>
+        <TooltipTrigger as-child>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            :aria-label="`Edit destination ${t.destination}`"
+            @click="openEditTarget(t)"
+          >
+            <Pencil class="size-4" aria-hidden="true" />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent>Edit</TooltipContent>
+      </Tooltip>
+      <Tooltip>
+        <TooltipTrigger as-child>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            class="text-destructive hover:text-destructive"
+            :disabled="removing === t.id"
+            :aria-label="`Remove destination ${t.destination}`"
+            @click="removeTarget(t)"
+          >
+            <Trash2 :class="['size-4', removing === t.id && 'animate-pulse']" aria-hidden="true" />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent>Remove</TooltipContent>
+      </Tooltip>
+    </div>
+  </DefineTargetActions>
+
     <section aria-labelledby="targets-heading" class="rounded-lg border border-border">
-      <div class="flex flex-wrap items-center justify-between gap-3 p-4">
-        <h2 id="targets-heading" class="text-sm font-semibold">Allowed destinations</h2>
-        <div class="flex flex-wrap items-center gap-2">
+      <div class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-3 p-4 @3xl:grid-cols-[minmax(0,1fr)_auto_auto]">
+        <h2 id="targets-heading" class="col-start-1 row-start-1 text-sm font-semibold">Allowed destinations</h2>
+        <div class="col-span-2 row-start-2 flex flex-wrap items-center gap-2 @3xl:col-span-1 @3xl:col-start-2 @3xl:row-start-1">
         <Dialog v-if="!allowAll && allowEverythingEnabled" v-model:open="openAllOpen" @update:open="(v: boolean) => !v && resetOpenAllForm()">
           <Button size="sm" variant="outline" class="font-mono text-xs" @click="resetOpenAllForm(); openAllOpen = true">
             <Globe class="size-4" aria-hidden="true" />
@@ -959,9 +1073,10 @@ async function removeTarget(t: TargetRecord) {
             </form>
           </DialogContent>
         </Dialog>
+        </div>
 
         <Dialog v-model:open="addOpen" @update:open="(v: boolean) => !v && resetTargetForm()">
-          <Button size="sm" class="font-mono text-xs" @click="resetTargetForm(); addOpen = true">
+          <Button size="sm" class="col-start-2 row-start-1 font-mono text-xs @3xl:col-start-3" @click="resetTargetForm(); addOpen = true">
             <Plus class="size-4" aria-hidden="true" />
             Add
           </Button>
@@ -1097,7 +1212,6 @@ async function removeTarget(t: TargetRecord) {
             </form>
           </DialogContent>
         </Dialog>
-        </div>
       </div>
 
       <Alert v-if="allowAll" variant="destructive" class="mx-4 mb-4 w-auto">
@@ -1111,8 +1225,7 @@ async function removeTarget(t: TargetRecord) {
 
       <FormError v-if="loadError" id="targets-load-error" :message="loadError" class="mx-4 mb-3" />
       <FormError v-if="targetActionError" id="target-action-error" :message="targetActionError" class="mx-4 mb-3" />
-      <TooltipProvider :delay-duration="150">
-      <DataTable label="Allowed destinations" sticky-actions :columns="targetColumns" :empty="!targets.length && !vmGroups.length" :frame="false">
+      <DataTable label="Allowed destinations" sticky-actions class="hidden @3xl:block" :columns="targetColumns" :empty="!targets.length && !vmGroups.length" :frame="false">
         <template #empty>
           No destinations recorded.
         </template>
@@ -1125,16 +1238,7 @@ async function removeTarget(t: TargetRecord) {
             <span class="mt-1 block text-xs text-muted-foreground">
               {{ g.entries.map(e => e.destination).join(', ') || 'empty group' }}
             </span>
-            <ul v-if="groupHosts(g).length" class="mt-1 space-y-0.5 text-xs text-muted-foreground">
-              <li v-for="h in groupHosts(g)" :key="h.host">
-                {{ h.host }} <span class="whitespace-nowrap">· {{ timeAgo(h.last_seen) }}</span>
-              </li>
-              <li v-if="hiddenGroupHostCount(g)">
-                <button type="button" class="underline-offset-2 hover:underline" @click="expandedHosts.add(g.id)">
-                  +{{ hiddenGroupHostCount(g) }} more
-                </button>
-              </li>
-            </ul>
+            <HostList :hosts="groupHosts(g)" :hidden="hiddenGroupHostCount(g)" :row-id="g.id" />
           </TableCell>
           <TableCell class="text-xs whitespace-nowrap text-muted-foreground">
             <template v-if="!activityAvailable">—</template>
@@ -1153,52 +1257,13 @@ async function removeTarget(t: TargetRecord) {
           <TableCell class="font-mono text-muted-foreground">—</TableCell>
           <TableCell class="text-muted-foreground">{{ g.description || '—' }}</TableCell>
           <TableCell class="text-right">
-            <div v-if="timeLeft(g.expires_at) !== 'overdue'" class="flex items-center justify-end gap-1">
-              <Tooltip v-if="g.expires_at">
-                <TooltipTrigger as-child>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    :disabled="makingPermanent === g.id"
-                    :aria-label="`Keep group ${g.name} permanently`"
-                    @click="makeGroupPermanent(g)"
-                  >
-                    <Pin :class="['size-4', makingPermanent === g.id && 'animate-pulse']" aria-hidden="true" />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>Keep permanently</TooltipContent>
-              </Tooltip>
-              <Tooltip>
-                <TooltipTrigger as-child>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    class="text-destructive hover:text-destructive"
-                    :disabled="removing === g.id"
-                    :aria-label="`Remove group ${g.name}`"
-                    @click="detachGroup(g)"
-                  >
-                    <Trash2 :class="['size-4', removing === g.id && 'animate-pulse']" aria-hidden="true" />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>Remove</TooltipContent>
-              </Tooltip>
-            </div>
+            <GroupActions :g="g" />
           </TableCell>
         </TableRow>
         <TableRow v-for="t in targets" :key="t.id">
           <TableCell class="font-mono break-all">
             <Hostname :name="t.destination" />
-            <ul v-if="visibleHosts(t).length" class="mt-1 space-y-0.5 text-xs text-muted-foreground">
-              <li v-for="h in visibleHosts(t)" :key="h.host">
-                {{ h.host }} <span class="whitespace-nowrap">· {{ timeAgo(h.last_seen) }}</span>
-              </li>
-              <li v-if="hiddenHostCount(t)">
-                <button type="button" class="underline-offset-2 hover:underline" @click="expandedHosts.add(t.id)">
-                  +{{ hiddenHostCount(t) }} more
-                </button>
-              </li>
-            </ul>
+            <HostList :hosts="visibleHosts(t)" :hidden="hiddenHostCount(t)" :row-id="t.id" />
           </TableCell>
           <TableCell class="text-xs whitespace-nowrap text-muted-foreground">
             <template v-if="!activityAvailable">—</template>
@@ -1217,62 +1282,60 @@ async function removeTarget(t: TargetRecord) {
           <TableCell class="font-mono text-muted-foreground">{{ t.transport || '—' }}</TableCell>
           <TableCell class="text-muted-foreground">{{ t.note || '—' }}</TableCell>
           <TableCell class="text-right">
-            <div v-if="timeLeft(t.expires_at) !== 'overdue'" class="flex items-center justify-end gap-1">
-              <Tooltip v-if="t.expires_at">
-                <TooltipTrigger as-child>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    :disabled="makingPermanent === t.id"
-                    :aria-label="`Allow ${t.destination} permanently`"
-                    @click="makePermanent(t)"
-                  >
-                    <Pin :class="['size-4', makingPermanent === t.id && 'animate-pulse']" aria-hidden="true" />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>Allow permanently</TooltipContent>
-              </Tooltip>
-              <Tooltip>
-                <TooltipTrigger as-child>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    :aria-label="`Edit destination ${t.destination}`"
-                    @click="openEditTarget(t)"
-                  >
-                    <Pencil class="size-4" aria-hidden="true" />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>Edit</TooltipContent>
-              </Tooltip>
-              <Tooltip>
-                <TooltipTrigger as-child>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    class="text-destructive hover:text-destructive"
-                    :disabled="removing === t.id"
-                    :aria-label="`Remove destination ${t.destination}`"
-                    @click="removeTarget(t)"
-                  >
-                    <Trash2 :class="['size-4', removing === t.id && 'animate-pulse']" aria-hidden="true" />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>Remove</TooltipContent>
-              </Tooltip>
-            </div>
+            <TargetActions :t="t" />
           </TableCell>
         </TableRow>
       </DataTable>
-      </TooltipProvider>
+
+      <ul class="divide-y divide-border border-t border-border @3xl:hidden" aria-label="Allowed destinations">
+        <li v-if="!targets.length && !vmGroups.length" class="px-4 py-6 text-center text-sm text-muted-foreground">
+          No destinations recorded.
+        </li>
+        <li v-for="g in vmGroups" :key="g.id" class="px-4 py-3">
+          <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0 pt-1.5">
+              <span class="inline-flex items-center gap-1.5 font-mono text-sm font-semibold break-all">
+                <Layers class="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+                {{ g.name }}
+              </span>
+              <p class="mt-1 font-mono text-xs break-all text-muted-foreground">
+                {{ g.entries.map(e => e.destination).join(', ') || 'empty group' }}
+              </p>
+            </div>
+            <GroupActions :g="g" />
+          </div>
+          <p class="mt-1.5 font-mono text-[11px] text-muted-foreground">
+            {{ groupMeta(g) }}<template v-if="g.expires_at"> · </template>
+            <span v-if="g.expires_at" :class="timeLeft(g.expires_at) === 'overdue' && 'text-destructive'">
+              {{ timeLeft(g.expires_at) === 'overdue' ? 'overdue' : `expires in ${timeLeft(g.expires_at)}` }}
+            </span>
+          </p>
+          <p v-if="g.description" class="mt-1 text-xs text-muted-foreground">{{ g.description }}</p>
+          <HostList :hosts="groupHosts(g)" :hidden="hiddenGroupHostCount(g)" :row-id="g.id" />
+        </li>
+        <li v-for="t in targets" :key="t.id" class="px-4 py-3">
+          <div class="flex items-start justify-between gap-2">
+            <Hostname :name="t.destination" class="block min-w-0 pt-1.5 font-mono text-sm break-all" />
+            <TargetActions :t="t" />
+          </div>
+          <p class="mt-0.5 font-mono text-[11px] text-muted-foreground">
+            {{ targetMeta(t) }}<template v-if="t.expires_at"> · </template>
+            <span v-if="t.expires_at" :class="timeLeft(t.expires_at) === 'overdue' && 'text-destructive'">
+              {{ timeLeft(t.expires_at) === 'overdue' ? 'overdue' : `expires in ${timeLeft(t.expires_at)}` }}
+            </span>
+          </p>
+          <p v-if="t.note" class="mt-1 text-xs text-muted-foreground">{{ t.note }}</p>
+          <HostList :hosts="visibleHosts(t)" :hidden="hiddenHostCount(t)" :row-id="t.id" />
+        </li>
+      </ul>
     </section>
 
     <section aria-labelledby="denied-heading" class="rounded-lg border border-border">
-      <div class="flex flex-wrap items-center justify-between gap-3 p-4">
+      <div class="flex flex-col gap-3 p-4 @3xl:flex-row @3xl:items-center @3xl:justify-between">
         <h2 id="denied-heading" class="text-sm font-semibold">Denied destinations</h2>
         <div class="flex items-center gap-2">
           <Select v-model="deniedSeconds" @update:model-value="refreshDenied">
-            <SelectTrigger id="denied-window" size="sm" class="w-40 font-mono text-xs" aria-label="Time window">
+            <SelectTrigger id="denied-window" size="sm" class="min-w-0 flex-1 font-mono text-xs @3xl:w-40 @3xl:flex-none" aria-label="Time window">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -1290,7 +1353,7 @@ async function removeTarget(t: TargetRecord) {
             @click="refreshDenied"
           >
             <RefreshCw :class="['size-4', deniedRefreshing && 'animate-spin']" aria-hidden="true" />
-            <span class="sr-only sm:not-sr-only">Refresh</span>
+            <span class="sr-only @md:not-sr-only">Refresh</span>
           </Button>
         </div>
       </div>
@@ -1315,7 +1378,7 @@ async function removeTarget(t: TargetRecord) {
         </p>
 
         <FormError v-if="allowDeniedError" id="allow-denied-error" :message="allowDeniedError" class="mx-4 mb-3" />
-        <DataTable label="Denied destinations" :columns="deniedColumns" :empty="!denied.length" :frame="false">
+        <DataTable label="Denied destinations" class="hidden @3xl:block" :columns="deniedColumns" :empty="!denied.length" :frame="false">
           <template #empty>
             Nothing has been denied.
           </template>
@@ -1356,7 +1419,47 @@ async function removeTarget(t: TargetRecord) {
             </TableCell>
           </TableRow>
         </DataTable>
+
+        <ul class="divide-y divide-border border-t border-border @3xl:hidden" aria-label="Denied destinations" aria-live="polite">
+          <li v-if="!denied.length" class="px-4 py-6 text-center text-sm text-muted-foreground">
+            Nothing has been denied.
+          </li>
+          <li
+            v-for="d in deniedSorted"
+            :key="deniedKey(d)"
+            class="flex items-start justify-between gap-2 px-4 py-3"
+            :class="alreadyAllowed.has(d) && 'bg-primary/10'"
+          >
+            <div class="min-w-0 pt-1">
+              <Hostname :name="deniedDestination(d)" class="block font-mono text-sm break-all" />
+              <p class="mt-0.5 font-mono text-[11px] break-all text-muted-foreground">
+                <span v-if="d.domain && d.address">{{ d.address }} · </span>
+                <span class="tabular-nums">{{ d.attempts }} {{ d.attempts === 1 ? 'attempt' : 'attempts' }}</span>
+                <template v-if="alreadyAllowed.has(d)">
+                  · <span class="text-primary-text">allowed<template v-if="alreadyAllowed.get(d)"> via <span class="font-semibold">{{ alreadyAllowed.get(d) }}</span></template></span>
+                </template>
+                <template v-else> · {{ timeAgo(d.last_seen) }}</template>
+              </p>
+            </div>
+            <Tooltip v-if="!alreadyAllowed.has(d)">
+              <TooltipTrigger as-child>
+                <Button
+                  variant="outline"
+                  size="icon-sm"
+                  class="shrink-0"
+                  :disabled="allowingDenied === deniedKey(d)"
+                  :aria-label="`Temporarily allow ${deniedDestination(d)} for 10 minutes`"
+                  @click="allowDenied(d)"
+                >
+                  <ClockPlus :class="['size-4', allowingDenied === deniedKey(d) && 'animate-pulse']" aria-hidden="true" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>Allow for 10 minutes</TooltipContent>
+            </Tooltip>
+          </li>
+        </ul>
       </template>
     </section>
+  </TooltipProvider>
   </div>
 </template>
