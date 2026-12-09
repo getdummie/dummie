@@ -257,3 +257,15 @@ sdk-python:
   set -euo pipefail
   cd control/
   just sdk-python
+
+# capture README screenshots, light and dark split on a diagonal, into docs/screenshots.
+# needs the console on localhost:1323 and DUMMIE_EMAIL / DUMMIE_PASSWORD in the env.
+generate-screenshots *args:
+  #!/usr/bin/env bash
+  set -euo pipefail
+  docker build -f scripts/screenshots.Dockerfile -t dummie-screenshots scripts
+  mkdir -p docs/screenshots
+  docker run --rm --network host --user "$(id -u):$(id -g)" \
+    -v "$PWD/docs/screenshots:/out" \
+    -e DUMMIE_EMAIL -e DUMMIE_PASSWORD \
+    dummie-screenshots {{args}}

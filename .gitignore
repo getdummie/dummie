@@ -21,3 +21,5 @@ postgres-data/
 
 clickhouse-data/
 .clickhouse.env
+
+docs/screenshots/

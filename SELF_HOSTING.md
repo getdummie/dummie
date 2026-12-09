@@ -56,7 +56,70 @@ sudo chown -R 10001:10001 rustfs-logs rustfs-data
 }
 ```
 
+### Edge in front of several qemu hosts (optional)
+
+- Install dependencies
+
 ```sh
+sudo apt install -y ncdu neovim sudo btop htop qemu-utils qemu-system-x86 nfs-common
+```
+
+- Change default ssh port
+
+```sh
+sudo mkdir /etc/systemd/system/ssh.socket.d
+
+sudo tee /etc/systemd/system/ssh.socket.d/override.conf > /dev/null <<'EOF'
+[Socket]
+ListenStream=
+ListenStream=0.0.0.0:2202
+ListenStream=[::]:2202
+EOF
+
+sudo systemctl daemon-reload
+sudo systemctl restart ssh.socket
+```
+
+- Install Docker
+
+```sh
+sudo apt remove $(dpkg --get-selections docker.io docker-compose docker-compose-v2 docker-doc docker-buildx podman-docker containerd runc | cut -f1)
+
+# Add Docker's official GPG key:
+sudo apt update
+sudo apt install ca-certificates curl
+sudo install -m 0755 -d /etc/apt/keyrings
+sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+sudo chmod a+r /etc/apt/keyrings/docker.asc
+
+# Add the repository to Apt sources:
+sudo tee /etc/apt/sources.list.d/docker.sources <<EOF
+Types: deb
+URIs: https://download.docker.com/linux/ubuntu
+Suites: $(. /etc/os-release && echo "${UBUNTU_CODENAME:-$VERSION_CODENAME}")
+Components: stable
+Architectures: $(dpkg --print-architecture)
+Signed-By: /etc/apt/keyrings/docker.asc
+EOF
+
+sudo apt update
+
+sudo apt install docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+```
+
+- Install `dclient` and check if everything is okay
+
+```sh
+wget "https://github.com/getdummie/dummie/releases/download/v0.0.59/dclient_0.0.59_linux_amd64.tar.gz"
+tar -xvf dclient_0.0.59_linux_amd64.tar.gz
+rm dclient_0.0.59_linux_amd64.tar.gz
+sudo ./dclient doctor
+```
+
+- Configure dclient
+
+```sh
+sudo mkdir /etc/dclient
 sudo tee /etc/dclient/config.yaml > /dev/null <<'EOF'
 control_url: https://console.dummie.dev
 enrollment_key: paste-the-generated-enrollment-key
@@ -83,7 +146,7 @@ network:
   queues: 4
 EOF
 
-sudo dclient install
+sudo ./dclient install
 ```
 
 ### FSx for OpenZFS VM disks (optional)
