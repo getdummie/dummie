@@ -12,7 +12,7 @@ const desktop = useTemplateRef<InstanceType<typeof VmDesktop>>('desktop')
 
 <template>
   <div class="flex min-h-0 flex-1 flex-col">
-    <div class="flex items-center gap-2 border-b border-border px-3 py-1.5">
+    <div class="flex h-9 shrink-0 items-center gap-2 border-b border-border px-3">
       <span
         class="size-1.5 rounded-full"
         :class="phase === 'open' ? 'bg-emerald-500' : phase === 'closed' || phase === 'error' ? 'bg-destructive' : 'bg-amber-500'"
