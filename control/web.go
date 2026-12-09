@@ -27,7 +27,7 @@ func serveSPA(root fs.FS) echo.MiddlewareFunc {
 	return func(next echo.HandlerFunc) echo.HandlerFunc {
 		return func(c *echo.Context) error {
 			req := c.Request()
-			if path := req.URL.Path; strings.HasPrefix(path, "/api/v1") || path == proxyLoginPath {
+			if path := req.URL.Path; strings.HasPrefix(path, "/api/v1") || path == proxyLoginPath || path == mcpPath {
 				return next(c)
 			}
 			http.ServeFileFS(c.Response(), req, root, spaFile(root, req.URL.Path))

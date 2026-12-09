@@ -138,9 +138,14 @@ func runEchoServer(ctx context.Context, host string, port int, web fs.FS, pool *
 		return c.JSON(http.StatusOK, map[string]string{"status": "ok"})
 	})
 
-	api.GET("/openapi.json", openAPISpec(loadOpenAPISpec()))
+	spec := loadOpenAPISpec()
+	api.GET("/openapi.json", openAPISpec(spec))
 
 	q := db.New(pool)
+	mcpH := newMCPServer(e, spec)
+	e.POST(mcpPath, mcpH.handle, mcpAuth(q))
+	e.GET(mcpPath, mcpMethodNotAllowed)
+	e.DELETE(mcpPath, mcpMethodNotAllowed)
 	ah := &AuthHandler{q: q, cfg: cfg}
 	api.GET("/signup_status", ah.SignupStatus)
 	api.POST("/signup", ah.Signup)
@@ -473,7 +478,7 @@ func proxyToNuxt(target string) echo.MiddlewareFunc {
 
 	return func(next echo.HandlerFunc) echo.HandlerFunc {
 		return func(c *echo.Context) error {
-			if path := c.Request().URL.Path; strings.HasPrefix(path, "/api/v1") || path == proxyLoginPath {
+			if path := c.Request().URL.Path; strings.HasPrefix(path, "/api/v1") || path == proxyLoginPath || path == mcpPath {
 				return next(c)
 			}
 			proxy.ServeHTTP(c.Response(), c.Request())

@@ -317,6 +317,7 @@ async function save() {
       </form>
 
       <PersonalAccessTokens class="mt-6" />
+      <McpSetup class="mt-6" />
     </template>
   </div>
 </template>
