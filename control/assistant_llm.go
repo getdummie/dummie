@@ -48,7 +48,13 @@ type asstMessage struct {
 	StopReason   string      `json:"stopReason,omitempty"`
 	ErrorMessage string      `json:"errorMessage,omitempty"`
 	Model        string      `json:"model,omitempty"`
+	Page         *asstPage   `json:"page,omitempty"`
 	Timestamp    int64       `json:"timestamp"`
+}
+
+type asstPage struct {
+	Path  string `json:"path"`
+	Title string `json:"title,omitempty"`
 }
 
 func (m asstMessage) text() string {
@@ -59,6 +65,19 @@ func (m asstMessage) text() string {
 		}
 	}
 	return strings.Join(parts, "\n\n")
+}
+
+// promptText is what the model reads for a user message: its text, led by the
+// console page it was sent from.
+func (m asstMessage) promptText() string {
+	if m.Page == nil {
+		return m.text()
+	}
+	where := m.Page.Path
+	if m.Page.Title != "" {
+		where = fmt.Sprintf("%s (%q)", m.Page.Path, m.Page.Title)
+	}
+	return fmt.Sprintf("<page>%s</page>\n\n%s", where, m.text())
 }
 
 func (m asstMessage) toolCalls() []asstBlock {
@@ -198,7 +217,7 @@ func (o *openAIChat) complete(ctx context.Context, system string, history []asst
 	for _, m := range history {
 		switch m.Role {
 		case "user":
-			msgs = append(msgs, map[string]any{"role": "user", "content": m.text()})
+			msgs = append(msgs, map[string]any{"role": "user", "content": m.promptText()})
 		case "assistant":
 			am := map[string]any{"role": "assistant", "content": m.text()}
 			var calls []map[string]any
@@ -285,7 +304,7 @@ func (a *anthropicChat) complete(ctx context.Context, system string, history []a
 	for _, m := range history {
 		switch m.Role {
 		case "user":
-			push("user", map[string]any{"type": "text", "text": nonEmpty(m.text())})
+			push("user", map[string]any{"type": "text", "text": nonEmpty(m.promptText())})
 		case "assistant":
 			blocks := []map[string]any{}
 			if t := m.text(); t != "" {
@@ -367,7 +386,7 @@ func (b *bedrockChat) complete(ctx context.Context, system string, history []ass
 	for _, m := range history {
 		switch m.Role {
 		case "user":
-			push("user", map[string]any{"text": nonEmpty(m.text())})
+			push("user", map[string]any{"text": nonEmpty(m.promptText())})
 		case "assistant":
 			blocks := []map[string]any{}
 			if t := m.text(); t != "" {

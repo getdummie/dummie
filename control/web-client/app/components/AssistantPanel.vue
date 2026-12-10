@@ -26,6 +26,7 @@ interface Conversation {
 const { open, conversationId } = useAssistant()
 const { expanded } = useSidebar()
 const { authFetch } = useAuth()
+const route = useRoute()
 
 const conversations = ref<Conversation[]>([])
 const chat = ref<ChatState>(emptyChat())
@@ -105,7 +106,7 @@ async function send() {
     const res = await authFetch(`/assistant/conversations/${id}/messages`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text: prompt }),
+      body: JSON.stringify({ text: prompt, page: { path: route.path, title: document.title } }),
       signal: abort.signal,
     })
     if (!res.ok || !res.body) {

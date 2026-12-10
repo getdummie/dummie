@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Check, ChevronRight, Copy, LoaderCircle, TriangleAlert } from '@lucide/vue'
+import { Check, ChevronRight, Copy, LoaderCircle, MapPin, TriangleAlert } from '@lucide/vue'
 import { toast } from 'vue-sonner'
 import { Button } from '@/components/ui/button'
 import AgentMarkdown from '@/components/agent/AgentMarkdown.vue'
@@ -121,17 +121,28 @@ function argsJSON(b: { arguments?: Record<string, unknown>, partialArgs?: string
     <div ref="scroller" class="min-h-0 flex-1 overflow-y-auto" @scroll.passive="onScroll">
       <ol class="flex flex-col gap-5 px-4 py-6" :class="turns.length > 1 && 'md:pr-10'">
         <li v-for="(m, i) in chat.messages" :key="i" :data-msg="i" class="scroll-mt-4">
-          <div v-if="m.role === 'user'" class="ml-auto w-fit max-w-[85%] rounded-lg bg-muted px-3 py-2 text-sm">
-            <div v-if="userImages(m).length" class="mb-2 flex flex-wrap gap-2">
-              <img
-                v-for="(img, j) in userImages(m)"
-                :key="j"
-                :src="`data:${img.mimeType};base64,${img.data}`"
-                alt="attached image"
-                class="max-h-40 rounded border border-border"
-              >
+          <div v-if="m.role === 'user'" class="ml-auto flex w-fit max-w-[85%] flex-col items-end gap-1">
+            <div class="w-fit max-w-full rounded-lg bg-muted px-3 py-2 text-sm">
+              <div v-if="userImages(m).length" class="mb-2 flex flex-wrap gap-2">
+                <img
+                  v-for="(img, j) in userImages(m)"
+                  :key="j"
+                  :src="`data:${img.mimeType};base64,${img.data}`"
+                  alt="attached image"
+                  class="max-h-40 rounded border border-border"
+                >
+              </div>
+              <p class="whitespace-pre-wrap break-words">{{ userText(m) }}</p>
             </div>
-            <p class="whitespace-pre-wrap break-words">{{ userText(m) }}</p>
+            <NuxtLink
+              v-if="m.page"
+              :to="m.page.path"
+              :title="m.page.path"
+              class="flex max-w-full items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+            >
+              <MapPin class="size-3 shrink-0" aria-hidden="true" />
+              <span class="truncate">on {{ m.page.title || m.page.path }}</span>
+            </NuxtLink>
           </div>
 
           <div v-else-if="m.role === 'assistant'" class="flex flex-col gap-3 text-sm">

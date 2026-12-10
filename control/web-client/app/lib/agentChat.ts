@@ -21,6 +21,7 @@ export interface ChatMessage {
   command?: string
   output?: string
   summary?: string
+  page?: { path: string, title?: string }
   timestamp?: number
 }
 

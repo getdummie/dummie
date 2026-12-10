@@ -87,6 +87,9 @@
             },
             "main.assistantSendReq": {
                 "properties": {
+                    "page": {
+                        "$ref": "#/components/schemas/main.asstPage"
+                    },
                     "text": {
                         "type": "string"
                     }
@@ -95,6 +98,17 @@
             },
             "main.assistantTitleReq": {
                 "properties": {
+                    "title": {
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            },
+            "main.asstPage": {
+                "properties": {
+                    "path": {
+                        "type": "string"
+                    },
                     "title": {
                         "type": "string"
                     }
@@ -1918,13 +1932,13 @@
                                     {
                                         "$ref": "#/components/schemas/main.assistantSendReq",
                                         "summary": "body",
-                                        "description": "the message"
+                                        "description": "the message, and optionally the console page it was sent from"
                                     }
                                 ]
                             }
                         }
                     },
-                    "description": "the message",
+                    "description": "the message, and optionally the console page it was sent from",
                     "required": true
                 },
                 "responses": {},

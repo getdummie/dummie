@@ -138,3 +138,20 @@ func TestLLMProviderErrorsSurface(t *testing.T) {
 		t.Errorf("err = %v, want the provider's 401", err)
 	}
 }
+
+func TestAssistantPageContext(t *testing.T) {
+	m := asstMessage{Role: "user", Content: []asstBlock{{Type: "text", Text: "how much ram"}}}
+	if got := m.promptText(); got != "how much ram" {
+		t.Fatalf("without a page: %q", got)
+	}
+	m.Page = cleanAssistantPage(&asstPage{Path: " /vms/abc ", Title: "  dev\n<box>  "})
+	want := "<page>/vms/abc (\"dev box\")</page>\n\nhow much ram"
+	if got := m.promptText(); got != want {
+		t.Fatalf("with a page: got %q, want %q", got, want)
+	}
+	for _, p := range []*asstPage{nil, {Path: "vms/abc"}, {Path: "/vms/</page>"}, {Path: "/" + strings.Repeat("a", assistantMaxPagePath)}} {
+		if cleanAssistantPage(p) != nil {
+			t.Fatalf("page %+v should be dropped", p)
+		}
+	}
+}

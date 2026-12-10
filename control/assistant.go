@@ -24,6 +24,8 @@ const (
 	assistantMaxToolChars = 40000
 	assistantMaxPrompt    = 20000
 	assistantTitleLen     = 60
+	assistantMaxPagePath  = 512
+	assistantMaxPageTitle = 200
 )
 
 var assistantKeyAAD = []byte("assistant|global")
@@ -439,13 +441,31 @@ func (h *AssistantHandler) claim(conv db.AssistantConversation) (func(), bool) {
 func assistantSystemPrompt(u db.User) string {
 	return fmt.Sprintf(`You are the assistant built into dummie, a self-service platform for running microVMs.
 You act as the user %q through tools; each tool calls one route of the dummie API with that user's permissions and runs as soon as you call it.
+A user message may start with <page>path ("title")</page>: the console page the user was on when they sent it. Console paths mirror API routes, so /vms/{id} is the VM with that id; read "this", "it" or "here" as that page's subject and look it up with tools.
 Look things up with tools rather than guessing ids or state. Before destroying, deleting or revoking anything, make sure the user asked for exactly that.
 Answer concisely in GitHub-flavored markdown, and use tables when listing several things.
 Today is %s.`, u.Username, time.Now().UTC().Format("Monday, 2 January 2006"))
 }
 
 type assistantSendReq struct {
-	Text string `json:"text"`
+	Text string    `json:"text"`
+	Page *asstPage `json:"page,omitempty"`
+}
+
+func cleanAssistantPage(p *asstPage) *asstPage {
+	if p == nil {
+		return nil
+	}
+	path := strings.TrimSpace(p.Path)
+	if !strings.HasPrefix(path, "/") || len(path) > assistantMaxPagePath || strings.ContainsAny(path, "<>\r\n") {
+		return nil
+	}
+	title := strings.Join(strings.Fields(p.Title), " ")
+	title = strings.NewReplacer("<", "", ">", "").Replace(title)
+	if utf8.RuneCountInString(title) > assistantMaxPageTitle {
+		title = string([]rune(title)[:assistantMaxPageTitle])
+	}
+	return &asstPage{Path: path, Title: title}
 }
 
 // @Summary     Send a message to the assistant
@@ -454,7 +474,7 @@ type assistantSendReq struct {
 // @Accept      json
 // @Produce     text/event-stream
 // @Param       id path string true "conversation id" format(uuid)
-// @Param       body body assistantSendReq true "the message"
+// @Param       body body assistantSendReq true "the message, and optionally the console page it was sent from"
 // @Router      /assistant/conversations/{id}/messages [post]
 func (h *AssistantHandler) Send(c *echo.Context) error {
 	ctx := c.Request().Context()
@@ -538,7 +558,7 @@ func (h *AssistantHandler) Send(c *echo.Context) error {
 
 	emit(map[string]any{"type": "agent_start"})
 	defer emit(map[string]any{"type": "agent_settled"})
-	keep(asstMessage{Role: "user", Content: []asstBlock{{Type: "text", Text: req.Text}}})
+	keep(asstMessage{Role: "user", Content: []asstBlock{{Type: "text", Text: req.Text}}, Page: cleanAssistantPage(req.Page)})
 
 	system := assistantSystemPrompt(user)
 	for step := 0; ; step++ {
