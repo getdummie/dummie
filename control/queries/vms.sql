@@ -79,6 +79,15 @@ WHERE client_id = $1
 ORDER BY created_at DESC
 LIMIT $2 OFFSET $3;
 
+-- name: GetVMByClientIP :one
+-- client_id comes from the calling host's own token, so a host only ever names its own vms.
+SELECT * FROM vms
+WHERE client_id = sqlc.arg(client_id)
+  AND ip = sqlc.arg(vm_ip)
+  AND status <> 'gone'
+ORDER BY updated_at DESC
+LIMIT 1;
+
 -- name: GetVMForOwner :one
 SELECT * FROM vms
 WHERE id = $1 AND created_by = $2;

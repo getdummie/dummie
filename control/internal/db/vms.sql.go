@@ -384,6 +384,57 @@ func (q *Queries) GetVM(ctx context.Context, id pgtype.UUID) (Vm, error) {
 	return i, err
 }
 
+const getVMByClientIP = `-- name: GetVMByClientIP :one
+SELECT id, client_id, vm_id, name, status, boot, cpus, memory_mib, ip, spec, last_error, created_at, updated_at, started_at, reported_at, created_by, disk_mib, default_port, public_ports, rdp_nonce, default_user, kernel_id, osimage_id, disk_backend, disk_moving, local_disk_kept, host_moving_to, boot_record FROM vms
+WHERE client_id = $1
+  AND ip = $2
+  AND status <> 'gone'
+ORDER BY updated_at DESC
+LIMIT 1
+`
+
+type GetVMByClientIPParams struct {
+	ClientID pgtype.UUID
+	VMIP     string
+}
+
+// client_id comes from the calling host's own token, so a host only ever names its own vms.
+func (q *Queries) GetVMByClientIP(ctx context.Context, arg GetVMByClientIPParams) (Vm, error) {
+	row := q.db.QueryRow(ctx, getVMByClientIP, arg.ClientID, arg.VMIP)
+	var i Vm
+	err := row.Scan(
+		&i.ID,
+		&i.ClientID,
+		&i.VMID,
+		&i.Name,
+		&i.Status,
+		&i.Boot,
+		&i.CPUs,
+		&i.MemoryMiB,
+		&i.IP,
+		&i.Spec,
+		&i.LastError,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.StartedAt,
+		&i.ReportedAt,
+		&i.CreatedBy,
+		&i.DiskMiB,
+		&i.DefaultPort,
+		&i.PublicPorts,
+		&i.RdpNonce,
+		&i.DefaultUser,
+		&i.KernelID,
+		&i.OSImageID,
+		&i.DiskBackend,
+		&i.DiskMoving,
+		&i.LocalDiskKept,
+		&i.HostMovingTo,
+		&i.BootRecord,
+	)
+	return i, err
+}
+
 const getVMForOwner = `-- name: GetVMForOwner :one
 SELECT id, client_id, vm_id, name, status, boot, cpus, memory_mib, ip, spec, last_error, created_at, updated_at, started_at, reported_at, created_by, disk_mib, default_port, public_ports, rdp_nonce, default_user, kernel_id, osimage_id, disk_backend, disk_moving, local_disk_kept, host_moving_to, boot_record FROM vms
 WHERE id = $1 AND created_by = $2

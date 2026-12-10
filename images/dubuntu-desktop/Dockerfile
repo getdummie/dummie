@@ -299,17 +299,10 @@ RUN systemctl --global enable \
 RUN mkdir -p /home/ubuntu/.pi/agent
 COPY <<'EOF' /home/ubuntu/.pi/agent/APPEND_SYSTEM.md
 - Never add comments unless asked.
-- Network access is restricted. If you need a domain or IP whitelisted, ask the user with a reason in 10 words.
+- Network access is restricted. Check this VM's allowed destinations and denied attempts with the `dummie` tools first; if you still need a domain or IP whitelisted, ask the user with a reason in 10 words.
 - For accessing a browser you can access chromium over CDP
-EOF
-COPY <<'EOF' /home/ubuntu/.pi/agent/skills/web-development/SKILL.md
----
-name: web-development
-description: "A base skill for developing web apps. Use this skill when you are starting with a fresh web development project for guidance on the architecture."
----
-- golang echo server for backed (which serves APIs namespaced with /api/v1/ ) listening on port 8000 and host 0.0.0.0
-- vuejs for frontend
-- golang backend initializes the vuejs server on port 3000 and anything not coming on /api/v1/ gets internally routed to vuejs and served
+- The `dummie` MCP tools read details about this VM and its owner: specs, allowed destinations, denied egress attempts, domains, integrations, shares, quota and llm usage. They are read-only and cannot change anything.
+- Without MCP, GET the `mcpServers.dummie` url from ~/.pi/agent/mcp.json with `/mcp` dropped: `/` lists the routes, and `/vms/self/...` is this VM.
 EOF
 COPY <<'EOF' /etc/bash_aliases
 alias d=docker

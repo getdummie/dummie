@@ -4,6 +4,7 @@ package credential
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"time"
 )
@@ -61,7 +62,17 @@ type Source interface {
 // Relayer answers a request on the proxy's behalf instead of handing out a
 // credential for it: status and a JSON body, passed through as is.
 type Relayer interface {
-	Relay(ctx context.Context, path, clientIP string) (int, []byte, error)
+	Relay(ctx context.Context, path string, req RelayRequest) (int, []byte, error)
+}
+
+// RelayRequest is what the broker learns of a relayed request. Body is only
+// set for a route that asks for it, and is always JSON.
+type RelayRequest struct {
+	VMIP   string          `json:"vm_ip"`
+	Method string          `json:"method,omitempty"`
+	Path   string          `json:"path,omitempty"`
+	Query  string          `json:"query,omitempty"`
+	Body   json.RawMessage `json:"body,omitempty"`
 }
 
 // Denial is a refusal that can be rendered to the caller, as opposed to a

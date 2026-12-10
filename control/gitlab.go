@@ -33,7 +33,7 @@ const (
 )
 
 // gitlabNameRe mirrors gitlab_instances_name_shape. The name is a hostname
-// label under int.<tld>, next to the built-in github and llm.
+// label under int.<tld>, next to the built-in github, llm and info.
 var gitlabNameRe = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 
 func validateGitLabName(name string) error {
@@ -42,7 +42,7 @@ func validateGitLabName(name string) error {
 		return errors.New("the name must be between 2 and 63 characters")
 	case !gitlabNameRe.MatchString(name):
 		return errors.New("the name may hold lowercase letters, digits and single dashes")
-	case name == integrationKindGitHub || name == integrationKindLLM || name == userProxyFamily:
+	case name == integrationKindGitHub || name == integrationKindLLM || name == integrationKindInfo || name == userProxyFamily:
 		return errors.New("that name is taken by a built-in integration")
 	case strings.HasSuffix(name, userProxySuffix):
 		return errors.New("names ending in " + userProxySuffix + " are reserved for user proxies")

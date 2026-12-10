@@ -147,6 +147,7 @@ func (s *brokerServer) routes() *http.ServeMux {
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /v1/token", s.token1)
 	mux.HandleFunc("POST /v1/llm/models", s.llmModels)
+	mux.HandleFunc("POST /v1/info", s.info)
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		fmt.Fprintln(w, "ok")
 	})
@@ -155,20 +156,26 @@ func (s *brokerServer) routes() *http.ServeMux {
 
 func (s *brokerServer) token1(w http.ResponseWriter, r *http.Request) {
 	var req proto.IntegrationTokenRequest
-	s.relay(w, r, &req, proto.IntegrationTokenPath, 15*time.Second)
+	s.relay(w, r, &req, proto.IntegrationTokenPath, 15*time.Second, 4<<10)
 }
 
 // llmModels takes longer than a token: the control server may have to ask
 // each provider the vm has a key for.
 func (s *brokerServer) llmModels(w http.ResponseWriter, r *http.Request) {
 	var req proto.LLMModelsRequest
-	s.relay(w, r, &req, proto.LLMModelsPath, 25*time.Second)
+	s.relay(w, r, &req, proto.LLMModelsPath, 25*time.Second, 4<<10)
+}
+
+// info carries an mcp message as well as a path, so it is allowed a larger body.
+func (s *brokerServer) info(w http.ResponseWriter, r *http.Request) {
+	var req proto.InfoRequest
+	s.relay(w, r, &req, proto.InfoPath, 25*time.Second, 1<<20+8<<10)
 }
 
 // relay decodes into req before forwarding, so only the fields the control
 // server expects ever leave this host.
-func (s *brokerServer) relay(w http.ResponseWriter, r *http.Request, req any, path string, timeout time.Duration) {
-	if err := json.NewDecoder(io.LimitReader(r.Body, 4<<10)).Decode(req); err != nil {
+func (s *brokerServer) relay(w http.ResponseWriter, r *http.Request, req any, path string, timeout time.Duration, limit int64) {
+	if err := json.NewDecoder(io.LimitReader(r.Body, limit)).Decode(req); err != nil {
 		http.Error(w, `{"message":"could not decode the request"}`, http.StatusBadRequest)
 		return
 	}

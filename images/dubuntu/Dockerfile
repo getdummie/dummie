@@ -197,8 +197,10 @@ RUN set -ex \
   && mkdir -p /home/ubuntu/app /home/ubuntu/.pi/agent
 COPY <<'EOF' /home/ubuntu/.pi/agent/APPEND_SYSTEM.md
 - Never add comments unless asked.
-- Network access is restricted. If you need a domain or IP whitelisted, ask the user with a reason in 10 words.
+- Network access is restricted. Check this VM's allowed destinations and denied attempts with the `dummie` tools first; if you still need a domain or IP whitelisted, ask the user with a reason in 10 words.
 - For accessing a browser you can access chromium over CDP
+- The `dummie` MCP tools read details about this VM and its owner: specs, allowed destinations, denied egress attempts, domains, integrations, shares, quota and llm usage. They are read-only and cannot change anything.
+- Without MCP, GET the `mcpServers.dummie` url from ~/.pi/agent/mcp.json with `/mcp` dropped: `/` lists the routes, and `/vms/self/...` is this VM.
 EOF
 COPY <<'EOF' /home/ubuntu/.pi/agent/skills/web-development/SKILL.md
 ---

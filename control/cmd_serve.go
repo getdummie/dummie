@@ -426,12 +426,13 @@ func runEchoServer(ctx context.Context, host string, port int, web fs.FS, pool *
 	api.GET("/integrations/github/callback", integH.Callback)
 
 	clientH := &ClientHandler{q: q, pool: pool, hub: hub, proxy: proxyCfg, blobs: blobs, tokens: newTokenCache(),
-		llmSealer: llmSealer, llmModels: newLLMModelsCache()}
+		llmSealer: llmSealer, llmModels: newLLMModelsCache(), info: newInfoServer(mcpH), jwtSecret: cfg.jwtSecret}
 	ag := api.Group("/client")
 	ag.POST("/enroll", clientH.Enroll)
 	ag.GET("/connect", clientH.Connect)
 	ag.POST("/integration/token", clientH.IntegrationToken)
 	ag.POST("/llm/models", clientH.LLMModels)
+	ag.POST("/info", clientH.Info)
 
 	api.GET("/ht/", func(c *echo.Context) error {
 		apiOK := true

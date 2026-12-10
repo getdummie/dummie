@@ -209,6 +209,21 @@ the control server sets it only for global keys. `Accept-Encoding` is dropped
 upstream so the body stays readable, and a global OpenAI stream gets
 `stream_options.include_usage` unless the client set `stream_options` itself.
 
+## Request shapes (info)
+
+Nothing is proxied: every request is relayed to the broker (`POST /v1/info`)
+with the caller's address, method, path and query, and the broker's answer is
+passed back with its status. Broker mode only.
+
+| inbound | answered with |
+|---|---|
+| `GET /` | the routes this vm can read |
+| `GET /<route>` | that read-only control api route, `/vms/self/...` for the vm itself |
+| `POST /mcp` | the same routes as MCP tools; the JSON body is relayed too, up to 1 MiB |
+
+Which routes exist, and that they only ever read, is the control server's
+decision: it answers as the vm's owner, from an allowlist.
+
 ## Request shapes (http, user proxies)
 
 An integration of kind `http` is a family: named `u`, it answers for every

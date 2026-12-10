@@ -279,6 +279,17 @@ type LLMModelsRequest struct {
 
 const LLMModelsPath = "/api/v1/client/llm/models"
 
+// InfoRequest is one request a vm made to info.int.<tld>, relayed as it came.
+type InfoRequest struct {
+	VMIP   string          `json:"vm_ip"`
+	Method string          `json:"method"`
+	Path   string          `json:"path"`
+	Query  string          `json:"query,omitempty"`
+	Body   json.RawMessage `json:"body,omitempty"`
+}
+
+const InfoPath = "/api/v1/client/info"
+
 type DpipeCerts struct {
 	Cert string `json:"cert"`
 	Key  string `json:"key"`

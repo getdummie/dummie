@@ -113,14 +113,10 @@ func (b *Broker) Token(ctx context.Context, s Scope) (Token, error) {
 	}, nil
 }
 
-type relayRequest struct {
-	VMIP string `json:"vm_ip"`
-}
-
-// Relay posts the caller's address to path on the broker and returns whatever
-// comes back. Errors are only for when the broker itself cannot be reached.
-func (b *Broker) Relay(ctx context.Context, path, clientIP string) (int, []byte, error) {
-	body, err := json.Marshal(relayRequest{VMIP: clientIP})
+// Relay posts the request to path on the broker and returns whatever comes
+// back. Errors are only for when the broker itself cannot be reached.
+func (b *Broker) Relay(ctx context.Context, path string, rr RelayRequest) (int, []byte, error) {
+	body, err := json.Marshal(rr)
 	if err != nil {
 		return 0, nil, err
 	}

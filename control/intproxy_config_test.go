@@ -42,6 +42,7 @@ func TestGenerateIntproxyConfig(t *testing.T) {
 		"mode: broker",
 		"- name: github",
 		"- name: llm",
+		"- name: info",
 		"- name: \"techgitlab\"\n    kind: \"gitlab\"",
 		"- name: \"forge\"\n    kind: \"gitea\"",
 		"- name: u\n    kind: http\n    deny: [\"10.64.0.0/16\"]",

@@ -95,6 +95,9 @@ func Attach(version string, args []string) int {
 		if err := refreshModels(tld); err != nil {
 			log.Printf("agent: models.json not refreshed: %v", err)
 		}
+		if err := refreshInfoMCP(tld); err != nil {
+			log.Printf("agent: mcp.json not refreshed: %v", err)
+		}
 	}
 
 	id := binaryID(version)

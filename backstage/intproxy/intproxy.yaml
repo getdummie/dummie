@@ -29,6 +29,7 @@ credential:
 integrations:
   - name: github
   - name: llm
+  - name: info
 
 dial_timeout: 10s
 tls_handshake_timeout: 10s

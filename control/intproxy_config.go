@@ -111,9 +111,12 @@ func generateIntproxyConfig(tld, controlURL string, tls bool, hosts []gitHost) s
 
 	b.WriteString(intproxyStaticConfig)
 
-	b.WriteString("\nintegrations:\n  - name: github\n  - name: llm\n")
+	b.WriteString("\nintegrations:\n  - name: github\n  - name: llm\n  - name: info\n")
 	fmt.Fprintf(&b, "  - name: %s\n    kind: http\n    deny: [%s]\n", userProxyFamily, yamlString(vmPool))
 	for _, h := range hosts {
+		if h.name == integrationKindInfo {
+			continue
+		}
 		fmt.Fprintf(&b, "  - name: %s\n    kind: %s\n", yamlString(h.name), yamlString(h.flavor))
 	}
 	return b.String()

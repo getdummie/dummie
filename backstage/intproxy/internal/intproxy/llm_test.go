@@ -26,12 +26,13 @@ func withLLM(t *testing.T, s *Server) string {
 
 type fakeRelay struct {
 	path, ip string
+	req      credential.RelayRequest
 	status   int
 	body     string
 }
 
-func (f *fakeRelay) Relay(_ context.Context, path, ip string) (int, []byte, error) {
-	f.path, f.ip = path, ip
+func (f *fakeRelay) Relay(_ context.Context, path string, rr credential.RelayRequest) (int, []byte, error) {
+	f.path, f.ip, f.req = path, rr.VMIP, rr
 	return f.status, []byte(f.body), nil
 }
 

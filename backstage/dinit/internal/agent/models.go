@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -162,6 +163,20 @@ func sortModels(out []listedModel) {
 // writeProviders sets or removes the named providers and leaves every other
 // key in the file as it was. A file that does not parse is left alone.
 func writeProviders(path string, providers map[string]*piProvider) error {
+	entries := map[string]any{}
+	for name, p := range providers {
+		if p == nil {
+			entries[name] = nil
+		} else {
+			entries[name] = p
+		}
+	}
+	return writeEntries(path, "providers", entries)
+}
+
+// writeEntries sets or removes (nil) the named entries under key and leaves
+// everything else in the file as it was. A file that does not parse is left alone.
+func writeEntries(path, key string, entries map[string]any) error {
 	doc := map[string]json.RawMessage{}
 	if b, err := os.ReadFile(path); err == nil {
 		if err := json.Unmarshal(b, &doc); err != nil {
@@ -169,29 +184,31 @@ func writeProviders(path string, providers map[string]*piProvider) error {
 		}
 	} else if !os.IsNotExist(err) {
 		return err
+	} else if !slices.ContainsFunc(slices.Collect(maps.Values(entries)), func(v any) bool { return v != nil }) {
+		return nil
 	}
 	existing := map[string]json.RawMessage{}
-	if raw, ok := doc["providers"]; ok {
+	if raw, ok := doc[key]; ok {
 		if err := json.Unmarshal(raw, &existing); err != nil {
-			return fmt.Errorf("%s has providers that do not parse: %w", path, err)
+			return fmt.Errorf("%s has %s that do not parse: %w", path, key, err)
 		}
 	}
-	for name, p := range providers {
-		if p == nil {
+	for name, v := range entries {
+		if v == nil {
 			delete(existing, name)
 			continue
 		}
-		b, err := json.Marshal(p)
+		b, err := json.Marshal(v)
 		if err != nil {
 			return err
 		}
 		existing[name] = b
 	}
-	pb, err := json.Marshal(existing)
+	eb, err := json.Marshal(existing)
 	if err != nil {
 		return err
 	}
-	doc["providers"] = pb
+	doc[key] = eb
 	out, err := json.MarshalIndent(doc, "", "  ")
 	if err != nil {
 		return err

@@ -43,6 +43,9 @@ type ClientHandler struct {
 	llmSealer *llmSealer
 	llmModels *llmModelsCache
 
+	info      *mcpServer
+	jwtSecret string
+
 	evicting sync.Map
 }
 

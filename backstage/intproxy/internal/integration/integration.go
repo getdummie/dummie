@@ -30,6 +30,8 @@ type Route struct {
 	// Relay, when set, is a broker path that answers this request outright;
 	// nothing is proxied and no credential is fetched.
 	Relay string
+	// RelayBody sends the request's JSON body along with a relay.
+	RelayBody bool
 
 	// Generic marks an upstream a user picked: plain http is allowed and its
 	// 401s and error bodies are its own business, so they pass through as is.

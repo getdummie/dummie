@@ -25,6 +25,9 @@ import (
 	"intproxy/internal/policy"
 )
 
+// maxRelayBody bounds a body relayed to the broker, an mcp message at most.
+const maxRelayBody = 1 << 20
+
 type Server struct {
 	cfg     *Config
 	log     *slog.Logger
@@ -255,13 +258,22 @@ func (s *Server) relayed(w http.ResponseWriter, r *http.Request, ig integration.
 		s.writeError(w, ig, route, http.StatusNotImplemented, "intproxy: this endpoint needs credential.mode: broker")
 		return
 	}
-	status, body, err := s.relay.Relay(r.Context(), route.Relay, ip.String())
+	rr := credential.RelayRequest{VMIP: ip.String(), Method: r.Method, Path: r.URL.Path, Query: r.URL.RawQuery}
+	if route.RelayBody {
+		raw, err := io.ReadAll(io.LimitReader(r.Body, maxRelayBody+1))
+		if err != nil || len(raw) > maxRelayBody || !json.Valid(raw) {
+			s.writeError(w, ig, route, http.StatusBadRequest, "intproxy: the body must be JSON of at most 1 MiB")
+			return
+		}
+		rr.Body = raw
+	}
+	status, body, err := s.relay.Relay(r.Context(), route.Relay, rr)
 	if err != nil {
 		s.log.Warn("could not relay", "client", ip.String(), "integration", ig.Name(), "path", route.Relay, "error", err)
 		s.writeError(w, ig, route, http.StatusBadGateway, "intproxy: could not reach the control server, so this request can be retried")
 		return
 	}
-	if status != http.StatusOK {
+	if status < 200 || status > 299 {
 		var be struct {
 			Message string `json:"message"`
 		}
@@ -272,9 +284,13 @@ func (s *Server) relayed(w http.ResponseWriter, r *http.Request, ig integration.
 		s.writeError(w, ig, route, status, "intproxy: "+be.Message)
 		return
 	}
+	if len(body) == 0 {
+		w.WriteHeader(status)
+		return
+	}
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Content-Length", strconv.Itoa(len(body)))
-	w.WriteHeader(http.StatusOK)
+	w.WriteHeader(status)
 	_, _ = w.Write(body)
 }
 

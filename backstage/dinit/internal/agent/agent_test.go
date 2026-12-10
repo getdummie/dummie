@@ -132,6 +132,38 @@ func TestWriteProvidersLeavesBrokenFileAlone(t *testing.T) {
 	}
 }
 
+func TestWriteEntriesForMCP(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "mcp.json")
+	if err := writeEntries(path, "mcpServers", map[string]any{mcpServerName: nil}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Fatal("removing an entry created mcp.json")
+	}
+
+	user := `{"$schema":"x","mcpServers":{"docs":{"url":"https://example.com/mcp"}}}`
+	if err := os.WriteFile(path, []byte(user), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := writeEntries(path, "mcpServers", map[string]any{mcpServerName: piMCPServer{URL: "https://info.int.example.com/mcp"}}); err != nil {
+		t.Fatal(err)
+	}
+	var doc struct {
+		Schema  string                     `json:"$schema"`
+		Servers map[string]json.RawMessage `json:"mcpServers"`
+	}
+	b, _ := os.ReadFile(path)
+	if err := json.Unmarshal(b, &doc); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := doc.Servers["docs"]; !ok || doc.Schema != "x" {
+		t.Fatalf("user content lost: %s", b)
+	}
+	if _, ok := doc.Servers[mcpServerName]; !ok {
+		t.Fatalf("the info server was not written: %s", b)
+	}
+}
+
 func TestSafeName(t *testing.T) {
 	for in, want := range map[string]string{
 		"../../etc/passwd": "passwd",

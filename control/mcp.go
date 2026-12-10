@@ -53,6 +53,10 @@ type mcpServer struct {
 	base   string
 	tools  []*mcpTool
 	byName map[string]*mcpTool
+
+	// fixed pins path parameters, so a view can leave them out of its tools.
+	fixed        map[string]string
+	instructions string
 }
 
 type oaParam struct {
@@ -305,14 +309,22 @@ func (s *mcpServer) handle(c *echo.Context) error {
 	if err != nil {
 		return echo.NewHTTPError(http.StatusRequestEntityTooLarge, "request body too large")
 	}
+	status, resp := s.rpc(r, body, r.Header.Get("Authorization"))
+	if resp == nil {
+		return c.NoContent(status)
+	}
+	return c.JSON(status, resp)
+}
 
+// rpc answers one JSON-RPC message; a nil response means there is nothing to send back.
+func (s *mcpServer) rpc(r *http.Request, body []byte, auth string) (int, *rpcResponse) {
 	var req rpcRequest
 	if err := json.Unmarshal(body, &req); err != nil {
-		return c.JSON(http.StatusBadRequest, rpcResponse{JSONRPC: "2.0", ID: json.RawMessage("null"),
-			Error: &rpcError{Code: -32700, Message: "parse error: expected a single JSON-RPC message"}})
+		return http.StatusBadRequest, &rpcResponse{JSONRPC: "2.0", ID: json.RawMessage("null"),
+			Error: &rpcError{Code: -32700, Message: "parse error: expected a single JSON-RPC message"}}
 	}
 	if req.Method == "" || len(req.ID) == 0 || string(req.ID) == "null" {
-		return c.NoContent(http.StatusAccepted)
+		return http.StatusAccepted, nil
 	}
 
 	resp := rpcResponse{JSONRPC: "2.0", ID: req.ID}
@@ -337,11 +349,11 @@ func (s *mcpServer) handle(c *echo.Context) error {
 			resp.Error = &rpcError{Code: -32602, Message: "unknown tool: " + p.Name}
 			break
 		}
-		resp.Result = s.call(r, r.Header.Get("Authorization"), t, p.Arguments)
+		resp.Result = s.call(r, auth, t, p.Arguments)
 	default:
 		resp.Error = &rpcError{Code: -32601, Message: "method not found: " + req.Method}
 	}
-	return c.JSON(http.StatusOK, resp)
+	return http.StatusOK, &resp
 }
 
 func (s *mcpServer) initialize(params json.RawMessage) map[string]any {
@@ -357,9 +369,16 @@ func (s *mcpServer) initialize(params json.RawMessage) map[string]any {
 		"protocolVersion": v,
 		"capabilities":    map[string]any{"tools": map[string]any{"listChanged": false}},
 		"serverInfo":      map[string]any{"name": "dummie", "version": version},
-		"instructions": "Each tool calls one route of the dummie control API as the owner of the personal access token, " +
-			"so it can do whatever that user can do with their own VMs. A tool's result is the API's response body.",
+		"instructions":    s.instructionsText(),
 	}
+}
+
+func (s *mcpServer) instructionsText() string {
+	if s.instructions != "" {
+		return s.instructions
+	}
+	return "Each tool calls one route of the dummie control API as the owner of the personal access token, " +
+		"so it can do whatever that user can do with their own VMs. A tool's result is the API's response body."
 }
 
 func mcpToolResult(text string, isError bool) map[string]any {
@@ -373,6 +392,9 @@ func (s *mcpServer) call(orig *http.Request, auth string, t *mcpTool, args map[s
 	path := t.path
 	for _, name := range t.pathParams {
 		v, ok := args[name]
+		if f, pinned := s.fixed[name]; pinned {
+			v, ok = f, true
+		}
 		if !ok || v == nil || mcpArgString(v) == "" {
 			return mcpToolResult("missing required argument: "+name, true)
 		}
@@ -405,9 +427,26 @@ func (s *mcpServer) call(orig *http.Request, auth string, t *mcpTool, args map[s
 		body = bytes.NewReader(raw)
 	}
 
-	req, err := http.NewRequestWithContext(orig.Context(), t.method, target, body)
+	rec, err := s.dispatch(orig, auth, t.method, target, body)
 	if err != nil {
 		return mcpToolResult("could not build the request: "+err.Error(), true)
+	}
+
+	text := strings.TrimSpace(rec.Body.String())
+	if loc := rec.Header().Get("Location"); loc != "" && rec.Code >= 300 && rec.Code < 400 {
+		text = strings.TrimSpace("Location: " + loc + "\n" + text)
+	}
+	if rec.Code >= 400 || text == "" {
+		text = strings.TrimSpace(fmt.Sprintf("HTTP %d %s\n%s", rec.Code, http.StatusText(rec.Code), text))
+	}
+	return mcpToolResult(text, rec.Code >= 400)
+}
+
+// dispatch runs one API request through the router in-process, as whoever auth names.
+func (s *mcpServer) dispatch(orig *http.Request, auth, method, target string, body io.Reader) (*httptest.ResponseRecorder, error) {
+	req, err := http.NewRequestWithContext(orig.Context(), method, target, body)
+	if err != nil {
+		return nil, err
 	}
 	for _, h := range mcpForwardHeaders {
 		if v := orig.Header.Get(h); v != "" {
@@ -423,15 +462,7 @@ func (s *mcpServer) call(orig *http.Request, auth string, t *mcpTool, args map[s
 
 	rec := httptest.NewRecorder()
 	s.router.ServeHTTP(rec, req)
-
-	text := strings.TrimSpace(rec.Body.String())
-	if loc := rec.Header().Get("Location"); loc != "" && rec.Code >= 300 && rec.Code < 400 {
-		text = strings.TrimSpace("Location: " + loc + "\n" + text)
-	}
-	if rec.Code >= 400 || text == "" {
-		text = strings.TrimSpace(fmt.Sprintf("HTTP %d %s\n%s", rec.Code, http.StatusText(rec.Code), text))
-	}
-	return mcpToolResult(text, rec.Code >= 400)
+	return rec, nil
 }
 
 func mcpArgString(v any) string {
