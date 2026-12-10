@@ -6,9 +6,10 @@ import AgentMarkdown from '@/components/agent/AgentMarkdown.vue'
 import { blocks, toolSummary, userImages, userText, type ChatState } from '@/lib/agentChat'
 
 const props = defineProps<{ chat: ChatState }>()
-const ws = useInjectedAgentWorkspace()
+const ws = inject(agentWorkspaceKey, null)
 
 function openCited(path: string) {
+  if (!ws) return
   const cwd = ws.activeCwd || ws.hello?.cwd || ''
   if (!path.startsWith('/')) return ws.openFile({ cwd, path })
   if (cwd && path.startsWith(`${cwd.replace(/\/$/, '')}/`)) return ws.openFile({ cwd, path: path.slice(cwd.replace(/\/$/, '').length + 1) })

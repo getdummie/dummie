@@ -23,6 +23,8 @@ const showSidebar = computed(() =>
 
 const navOpen = ref(false)
 const { expanded } = useSidebar()
+const { open: assistantOpen, enabled: assistantEnabled } = useAssistant()
+const showAssistant = computed(() => showSidebar.value && assistantEnabled.value && assistantOpen.value)
 
 const initials = computed(() => {
   const u = user.value
@@ -36,11 +38,15 @@ const initials = computed(() => {
 <template>
   <div
     class="min-h-svh flex flex-col bg-background text-foreground antialiased transition-[padding] duration-200"
-    :class="showSidebar && (expanded ? 'md:pl-56' : 'md:pl-12')"
+    :class="showSidebar && [
+      expanded ? 'md:pl-56' : 'md:pl-12',
+      showAssistant && (expanded ? 'lg:pl-[40rem]' : 'lg:pl-[29rem]'),
+    ]"
   >
     <a href="#main-content" class="skip-link">Skip to main content</a>
 
     <AppSidebar v-if="showSidebar" v-model:open="navOpen" />
+    <AssistantPanel v-if="showAssistant" />
 
     <header
       v-if="showSidebar"

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { Component } from 'vue'
-import { BookOpen, Boxes, LayoutDashboard, LogOut, Plug, ScrollText, Settings, Shield } from '@lucide/vue'
+import { BookOpen, Bot, Boxes, LayoutDashboard, LogOut, Plug, ScrollText, Settings, Shield } from '@lucide/vue'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import {
   DropdownMenu,
@@ -24,6 +24,9 @@ const { user, signout } = useAuth()
 const route = useRoute()
 
 const isAdmin = computed(() => user.value?.user_type === 'admin')
+
+const assistant = useAssistant()
+onMounted(assistant.refresh)
 
 const initials = computed(() => {
   const u = user.value
@@ -71,6 +74,24 @@ const itemSize = computed(() => (props.expanded ? 'h-9 w-full gap-3 px-2.5' : 's
           </TooltipTrigger>
           <TooltipContent side="right" class="font-mono text-xs">
             {{ item.label }}
+          </TooltipContent>
+        </Tooltip>
+
+        <Tooltip v-if="assistant.enabled.value" :disabled="expanded">
+          <TooltipTrigger as-child>
+            <button
+              type="button"
+              :class="[itemBase, itemSize, assistant.open.value && 'bg-primary/12 text-primary-text hover:bg-primary/12 hover:text-primary-text']"
+              :aria-pressed="assistant.open.value"
+              @click="assistant.toggle"
+            >
+              <Bot class="size-[18px] shrink-0" aria-hidden="true" />
+              <span v-if="expanded" class="truncate font-mono text-[0.8rem]">Assistant</span>
+              <span v-else class="sr-only">Assistant</span>
+            </button>
+          </TooltipTrigger>
+          <TooltipContent side="right" class="font-mono text-xs">
+            Assistant
           </TooltipContent>
         </Tooltip>
       </nav>

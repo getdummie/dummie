@@ -8,6 +8,33 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type AssistantConfig struct {
+	ID        bool
+	Enabled   bool
+	Format    string
+	BaseURL   string
+	Model     string
+	Region    string
+	SealedKey []byte
+	UpdatedBy pgtype.UUID
+	UpdatedAt pgtype.Timestamptz
+}
+
+type AssistantConversation struct {
+	ID        pgtype.UUID
+	UserID    pgtype.UUID
+	Title     string
+	CreatedAt pgtype.Timestamptz
+	UpdatedAt pgtype.Timestamptz
+}
+
+type AssistantMessage struct {
+	ID             int64
+	ConversationID pgtype.UUID
+	Message        []byte
+	CreatedAt      pgtype.Timestamptz
+}
+
 type AuditLog struct {
 	ID            int64
 	CreatedAt     pgtype.Timestamptz

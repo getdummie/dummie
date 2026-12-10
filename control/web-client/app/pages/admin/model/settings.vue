@@ -231,6 +231,8 @@ function isDirty(row: SettingRow) {
 
       <LLMKeys admin class="mt-12" />
 
+      <AdminAssistant />
+
       <p role="status" aria-live="polite" class="sr-only">
         {{ savedKey ? `${savedKey} saved` : '' }}
       </p>

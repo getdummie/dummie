@@ -26,9 +26,9 @@ const mcpMaxBody = 4 << 20
 var mcpProtocolVersions = []string{"2025-11-25", "2025-06-18", "2025-03-26"}
 
 // Tags whose routes a personal access token cannot use, or that are no use to an agent.
-var mcpHiddenTags = map[string]bool{"admin": true, "auth": true, "docs": true, "tokens": true}
+var mcpHiddenTags = map[string]bool{"admin": true, "assistant": true, "auth": true, "docs": true, "tokens": true}
 
-var mcpForwardHeaders = []string{"Authorization", "User-Agent", "X-Forwarded-For", "X-Real-Ip"}
+var mcpForwardHeaders = []string{"User-Agent", "X-Forwarded-For", "X-Real-Ip"}
 
 var mcpPathParam = regexp.MustCompile(`\{([^}]+)\}`)
 
@@ -337,7 +337,7 @@ func (s *mcpServer) handle(c *echo.Context) error {
 			resp.Error = &rpcError{Code: -32602, Message: "unknown tool: " + p.Name}
 			break
 		}
-		resp.Result = s.call(r, t, p.Arguments)
+		resp.Result = s.call(r, r.Header.Get("Authorization"), t, p.Arguments)
 	default:
 		resp.Error = &rpcError{Code: -32601, Message: "method not found: " + req.Method}
 	}
@@ -369,7 +369,7 @@ func mcpToolResult(text string, isError bool) map[string]any {
 	}
 }
 
-func (s *mcpServer) call(orig *http.Request, t *mcpTool, args map[string]any) map[string]any {
+func (s *mcpServer) call(orig *http.Request, auth string, t *mcpTool, args map[string]any) map[string]any {
 	path := t.path
 	for _, name := range t.pathParams {
 		v, ok := args[name]
@@ -414,6 +414,7 @@ func (s *mcpServer) call(orig *http.Request, t *mcpTool, args map[string]any) ma
 			req.Header.Set(h, v)
 		}
 	}
+	req.Header.Set("Authorization", auth)
 	req.Header.Set("Accept", "application/json")
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
