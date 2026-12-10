@@ -10,11 +10,13 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"maps"
 	"net/http"
 	"net/url"
 	"os"
 	"os/exec"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"syscall"
@@ -413,7 +415,7 @@ func (h *opencodeHarness) list(d *daemon) []sessionSummary {
 	return out
 }
 
-func (h *opencodeHarness) start(d *daemon, id, cwd string, model *modelRef) (proc, error) {
+func (h *opencodeHarness) start(d *daemon, id, cwd string, model *modelRef, effort string) (proc, error) {
 	srv, err := h.server(d)
 	if err != nil {
 		return nil, err
@@ -441,6 +443,7 @@ func (h *opencodeHarness) start(d *daemon, id, cwd string, model *modelRef) (pro
 
 	p := &ocProc{base: newBase("opencode", cwd), d: d, h: h, srv: srv}
 	p.sessionID = id
+	p.rememberEffort(effort)
 	close(p.ready)
 	if model != nil {
 		p.current = model
@@ -536,6 +539,9 @@ func (p *ocProc) prompt(text string, images []image) error {
 	if m := p.model(); m != nil {
 		body["model"] = map[string]string{"providerID": m.Provider, "modelID": m.ID}
 	}
+	if v := p.effort(); v != "" {
+		body["variant"] = v
+	}
 	p.touch()
 	return p.srv.call(http.MethodPost, "/session/"+url.PathEscape(p.sessionID)+"/prompt_async", p.dir, body, nil)
 }
@@ -565,8 +571,9 @@ func (p *ocProc) models() ([]listedModel, error) {
 		Providers []struct {
 			ID     string `json:"id"`
 			Models map[string]struct {
-				ID   string `json:"id"`
-				Name string `json:"name"`
+				ID       string                     `json:"id"`
+				Name     string                     `json:"name"`
+				Variants map[string]json.RawMessage `json:"variants"`
 			} `json:"models"`
 		} `json:"providers"`
 	}
@@ -576,7 +583,8 @@ func (p *ocProc) models() ([]listedModel, error) {
 	var out []listedModel
 	for _, pr := range res.Providers {
 		for key, m := range pr.Models {
-			out = append(out, listedModel{Provider: pr.ID, ID: cmpOr(m.ID, key), Name: m.Name})
+			out = append(out, listedModel{Provider: pr.ID, ID: cmpOr(m.ID, key), Name: m.Name,
+				Efforts: sortEfforts(slices.Collect(maps.Keys(m.Variants)))})
 		}
 	}
 	sortModels(out)
@@ -596,6 +604,12 @@ func (p *ocProc) setModel(m modelRef) error {
 	p.mu.Lock()
 	p.current = &m
 	p.mu.Unlock()
+	return nil
+}
+
+// setEffort picks the model variant the next prompt runs with.
+func (p *ocProc) setEffort(level string) error {
+	p.rememberEffort(level)
 	return nil
 }
 

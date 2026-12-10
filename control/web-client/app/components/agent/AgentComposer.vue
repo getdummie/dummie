@@ -14,8 +14,17 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Textarea } from '@/components/ui/textarea'
 import type { Draft, Model } from '@/lib/agentChat'
 
-const props = defineProps<{ busy: boolean, busyHint: string, disabled?: boolean, sending?: boolean, models: Model[], model: string }>()
-const emit = defineEmits<{ send: [draft: Draft], stop: [], model: [key: string] }>()
+const props = defineProps<{
+  busy: boolean
+  busyHint: string
+  disabled?: boolean
+  sending?: boolean
+  models: Model[]
+  model: string
+  efforts: string[]
+  effort: string
+}>()
+const emit = defineEmits<{ send: [draft: Draft], stop: [], model: [key: string], effort: [level: string] }>()
 
 const modelKey = (m: Model) => `${m.provider}/${m.id}`
 
@@ -30,6 +39,13 @@ const pickerOpen = ref(false)
 function pick(m: Model) {
   pickerOpen.value = false
   emit('model', modelKey(m))
+}
+
+const effortOpen = ref(false)
+
+function pickEffort(level: string) {
+  effortOpen.value = false
+  emit('effort', level)
 }
 
 const text = ref('')
@@ -160,6 +176,40 @@ onBeforeUnmount(() => {
                     </CommandItem>
                   </CommandGroup>
                 </template>
+              </CommandList>
+            </Command>
+          </PopoverContent>
+        </Popover>
+        <Popover v-if="efforts.length" v-model:open="effortOpen">
+          <PopoverTrigger as-child>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              role="combobox"
+              :aria-expanded="effortOpen"
+              class="h-8 px-2 font-mono text-xs text-muted-foreground hover:text-foreground"
+              aria-label="effort"
+            >
+              <span class="truncate">{{ efforts.includes(effort) ? effort : 'effort' }}</span>
+              <ChevronDown class="size-3.5 shrink-0 opacity-60" aria-hidden="true" />
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent align="start" side="top" class="w-40 p-0">
+            <Command>
+              <CommandList>
+                <CommandGroup heading="effort" class="font-mono">
+                  <CommandItem
+                    v-for="level in efforts"
+                    :key="level"
+                    :value="level"
+                    class="text-xs"
+                    @select="pickEffort(level)"
+                  >
+                    <span>{{ level }}</span>
+                    <Check v-if="level === effort" class="ml-auto size-3.5" aria-hidden="true" />
+                  </CommandItem>
+                </CommandGroup>
               </CommandList>
             </Command>
           </PopoverContent>

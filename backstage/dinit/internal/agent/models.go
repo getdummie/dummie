@@ -124,6 +124,8 @@ type listedModel struct {
 	Provider string `json:"provider"`
 	ID       string `json:"id"`
 	Name     string `json:"name,omitempty"`
+	// Efforts are the reasoning levels the model takes, lowest first.
+	Efforts []string `json:"efforts,omitempty"`
 }
 
 // configuredModels is what models.json declares, for picking a model before
@@ -137,8 +139,9 @@ func configuredModels() []listedModel {
 	var doc struct {
 		Providers map[string]struct {
 			Models []struct {
-				ID   string `json:"id"`
-				Name string `json:"name"`
+				ID        string `json:"id"`
+				Name      string `json:"name"`
+				Reasoning bool   `json:"reasoning"`
 			} `json:"models"`
 		} `json:"providers"`
 	}
@@ -147,7 +150,11 @@ func configuredModels() []listedModel {
 	}
 	for name, p := range doc.Providers {
 		for _, m := range p.Models {
-			out = append(out, listedModel{Provider: name, ID: m.ID, Name: m.Name})
+			lm := listedModel{Provider: name, ID: m.ID, Name: m.Name}
+			if m.Reasoning {
+				lm.Efforts = piLevels
+			}
+			out = append(out, lm)
 		}
 	}
 	sortModels(out)

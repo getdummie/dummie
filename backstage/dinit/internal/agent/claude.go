@@ -19,6 +19,9 @@ import (
 // claudeAliases are what claude takes for --model on its own login.
 var claudeAliases = []string{"default", "sonnet", "opus", "haiku"}
 
+// claudeEfforts is what --effort takes; models that ignore it say so at initialize.
+var claudeEfforts = []string{"low", "medium", "high", "xhigh", "max"}
+
 type claudeHarness struct{}
 
 func (*claudeHarness) name() string   { return "claude" }
@@ -28,9 +31,9 @@ func (*claudeHarness) renames() bool  { return false }
 
 func (*claudeHarness) presetModels() []listedModel {
 	if px, ok := loadProxy(); ok && len(px.chatModels()) > 0 {
-		return listed(providerChat, px.chatModels())
+		return listed(providerChat, px.chatModels(), claudeEfforts...)
 	}
-	return listed("anthropic", claudeAliases)
+	return listed("anthropic", claudeAliases, claudeEfforts...)
 }
 
 func claudeDir() string {
@@ -122,7 +125,7 @@ func newUUID() string {
 	return fmt.Sprintf("%x-%x-%x-%x-%x", b[0:4], b[4:6], b[6:8], b[8:10], b[10:])
 }
 
-func (h *claudeHarness) start(d *daemon, id, cwd string, model *modelRef) (proc, error) {
+func (h *claudeHarness) start(d *daemon, id, cwd string, model *modelRef, effort string) (proc, error) {
 	file := ""
 	if id != "" {
 		f, err := findClaudeSession(id)
@@ -166,6 +169,10 @@ func (h *claudeHarness) start(d *daemon, id, cwd string, model *modelRef) (proc,
 		p.current = &modelRef{Provider: "anthropic", ID: model.ID}
 		args = append(args, "--model", model.ID)
 	}
+	if effort != "" {
+		p.rememberEffort(effort)
+		args = append(args, "--effort", effort)
+	}
 	// claude refuses to skip permission prompts as root outside a sandbox,
 	// and a vm is one.
 	if os.Geteuid() == 0 {
@@ -195,13 +202,21 @@ func (h *claudeHarness) start(d *daemon, id, cwd string, model *modelRef) (proc,
 	}
 	var caps struct {
 		Models []struct {
-			Value       string `json:"value"`
-			DisplayName string `json:"displayName"`
+			Value                 string   `json:"value"`
+			DisplayName           string   `json:"displayName"`
+			SupportsEffort        *bool    `json:"supportsEffort"`
+			SupportedEffortLevels []string `json:"supportedEffortLevels"`
 		} `json:"models"`
 	}
 	if json.Unmarshal(res, &caps) == nil {
 		for _, m := range caps.Models {
-			p.known = append(p.known, listedModel{Provider: "anthropic", ID: m.Value, Name: m.DisplayName})
+			efforts := claudeEfforts
+			if len(m.SupportedEffortLevels) > 0 {
+				efforts = sortEfforts(m.SupportedEffortLevels)
+			} else if m.SupportsEffort != nil && !*m.SupportsEffort {
+				efforts = nil
+			}
+			p.known = append(p.known, listedModel{Provider: "anthropic", ID: m.Value, Name: m.DisplayName, Efforts: efforts})
 		}
 	}
 	return p, nil
@@ -380,11 +395,21 @@ func (p *claudeProc) abort() error {
 func (p *claudeProc) models() ([]listedModel, error) {
 	switch {
 	case p.proxied != nil:
-		return listed(providerChat, p.proxied), nil
+		return listed(providerChat, p.proxied, claudeEfforts...), nil
 	case len(p.known) > 0:
 		return p.known, nil
 	}
-	return listed("anthropic", claudeAliases), nil
+	return listed("anthropic", claudeAliases, claudeEfforts...), nil
+}
+
+// setEffort changes it for the running session, as /effort would.
+func (p *claudeProc) setEffort(level string) error {
+	if _, err := p.control(map[string]any{"subtype": "apply_flag_settings",
+		"settings": map[string]any{"effortLevel": level}}, rpcTimeout); err != nil {
+		return err
+	}
+	p.rememberEffort(level)
+	return nil
 }
 
 func (p *claudeProc) setModel(m modelRef) error {

@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -22,7 +23,7 @@ type harness interface {
 	presetModels() []listedModel
 	list(d *daemon) []sessionSummary
 	// start resumes the session id, or starts a new one in cwd if id is empty.
-	start(d *daemon, id, cwd string, model *modelRef) (proc, error)
+	start(d *daemon, id, cwd string, model *modelRef, effort string) (proc, error)
 }
 
 func (d *daemon) harnessFor(name string) (harness, error) {
@@ -123,12 +124,31 @@ func (p proxyInfo) chatModels() []string {
 	return out
 }
 
-func listed(provider string, ids []string) []listedModel {
+func listed(provider string, ids []string, efforts ...string) []listedModel {
 	out := make([]listedModel, 0, len(ids))
 	for _, id := range ids {
-		out = append(out, listedModel{Provider: provider, ID: id})
+		out = append(out, listedModel{Provider: provider, ID: id, Efforts: efforts})
 	}
 	return out
+}
+
+var effortOrder = []string{"none", "off", "minimal", "low", "medium", "high", "xhigh", "max"}
+
+// sortEfforts puts known levels in order and any other after them by name.
+func sortEfforts(levels []string) []string {
+	rank := func(l string) int {
+		if i := slices.Index(effortOrder, l); i >= 0 {
+			return i
+		}
+		return len(effortOrder)
+	}
+	slices.SortFunc(levels, func(a, b string) int {
+		if c := rank(a) - rank(b); c != 0 {
+			return c
+		}
+		return strings.Compare(a, b)
+	})
+	return levels
 }
 
 // pickModel keeps a requested model if the list has it, else the first.

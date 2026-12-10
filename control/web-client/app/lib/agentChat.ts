@@ -35,6 +35,8 @@ export interface Model {
   id: string
   provider: string
   name?: string
+  // Reasoning levels the model takes, lowest first; absent when it has none.
+  efforts?: string[]
 }
 
 export interface Draft {

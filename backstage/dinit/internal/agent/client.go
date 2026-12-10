@@ -39,6 +39,7 @@ type request struct {
 
 	Harness string    `json:"harness"`
 	Model   *modelRef `json:"model"`
+	Effort  string    `json:"effort"`
 
 	Text        string       `json:"text"`
 	Attachments []attachment `json:"attachments"`
@@ -160,6 +161,13 @@ func (c *client) dispatch(r request) {
 			}
 			return p.setModel(*r.Model)
 		})
+	case "set_effort":
+		go c.withProc(r, func(p proc) error {
+			if r.Effort == "" {
+				return errors.New("no effort given")
+			}
+			return p.setEffort(r.Effort)
+		})
 	case "models":
 		go c.models(r)
 	case "rename":
@@ -215,7 +223,7 @@ func (c *client) open(r request) {
 	if name == "" {
 		name = "pi"
 	}
-	p, err := c.d.open(name, r.ID, c.d.expandHome(r.Cwd), r.Model)
+	p, err := c.d.open(name, r.ID, c.d.expandHome(r.Cwd), r.Model, r.Effort)
 	if err != nil {
 		c.fail(r, err)
 		return
@@ -226,7 +234,7 @@ func (c *client) open(r request) {
 		return
 	}
 	c.send(map[string]any{"t": "opened", "req": r.Req, "key": p.key(), "id": p.id(), "harness": p.harness(),
-		"cwd": p.cwd(), "streaming": p.isStreaming(), "model": p.model(), "history": hist})
+		"cwd": p.cwd(), "streaming": p.isStreaming(), "model": p.model(), "effort": p.effort(), "history": hist})
 }
 
 func (c *client) notRunning(r request) {
@@ -260,7 +268,7 @@ func (c *client) models(r request) {
 	if models == nil {
 		models = []listedModel{}
 	}
-	c.send(map[string]any{"t": "models", "req": r.Req, "models": models, "current": p.model()})
+	c.send(map[string]any{"t": "models", "req": r.Req, "models": models, "current": p.model(), "effort": p.effort()})
 }
 
 func (c *client) rename(r request) {
@@ -274,7 +282,7 @@ func (c *client) rename(r request) {
 		return
 	}
 	// Any listed session can be renamed, so one not running is started for it.
-	p, err := c.d.open(r.Harness, r.ID, "", nil)
+	p, err := c.d.open(r.Harness, r.ID, "", nil, "")
 	if err == nil {
 		err = p.rename(name)
 	}

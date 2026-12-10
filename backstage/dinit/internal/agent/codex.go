@@ -16,6 +16,9 @@ import (
 
 const codexProvider = "dummie"
 
+// codexEfforts stand in for models codex cannot describe, such as the proxy's.
+var codexEfforts = []string{"low", "medium", "high"}
+
 type codexHarness struct{}
 
 func (*codexHarness) name() string   { return "codex" }
@@ -25,7 +28,7 @@ func (*codexHarness) renames() bool  { return true }
 
 func (*codexHarness) presetModels() []listedModel {
 	if px, ok := loadProxy(); ok && len(px.responsesModels()) > 0 {
-		return listed(providerResponses, px.responsesModels())
+		return listed(providerResponses, px.responsesModels(), codexEfforts...)
 	}
 	return nil
 }
@@ -82,7 +85,7 @@ func summarizeCodex(file string, fi os.FileInfo) (sessionSummary, error) {
 	return s, nil
 }
 
-func (h *codexHarness) start(d *daemon, id, cwd string, model *modelRef) (proc, error) {
+func (h *codexHarness) start(d *daemon, id, cwd string, model *modelRef, effort string) (proc, error) {
 	if id != "" {
 		files, _ := filepath.Glob(filepath.Join(codexHome(), "sessions", "*", "*", "*", "rollout-*-"+id+".jsonl"))
 		if len(files) == 0 {
@@ -103,6 +106,7 @@ func (h *codexHarness) start(d *daemon, id, cwd string, model *modelRef) (proc, 
 	args := []string{"app-server", "-c", `approval_policy="never"`, "-c", `sandbox_mode="danger-full-access"`}
 	env := os.Environ()
 	p := &codexProc{base: newBase("codex", cwd), d: d}
+	p.rememberEffort(effort)
 	if px, ok := loadProxy(); ok && len(px.responsesModels()) > 0 {
 		p.proxied = px.responsesModels()
 		args = append(args, "-c", `model_provider="`+codexProvider+`"`,
@@ -154,7 +158,8 @@ type codexThread struct {
 		ID    string          `json:"id"`
 		Turns json.RawMessage `json:"turns"`
 	} `json:"thread"`
-	Model string `json:"model"`
+	Model           string `json:"model"`
+	ReasoningEffort string `json:"reasoningEffort"`
 }
 
 func (p *codexProc) begin(id, cwd string) error {
@@ -190,6 +195,9 @@ func (p *codexProc) begin(id, cwd string) error {
 	p.sessionID, p.turns, p.next = t.Thread.ID, t.Thread.Turns, ""
 	if t.Model != "" {
 		p.current = &modelRef{Provider: p.provider(), ID: t.Model}
+	}
+	if t.ReasoningEffort != "" && p.level == "" {
+		p.level = t.ReasoningEffort
 	}
 	return nil
 }
@@ -315,6 +323,9 @@ func (p *codexProc) startTurn(input []map[string]any) error {
 	if p.next != "" {
 		params["model"] = p.next
 	}
+	if p.level != "" {
+		params["effort"] = p.level
+	}
 	p.mu.Unlock()
 	res, err := p.rpc.call("turn/start", params, rpcTimeout)
 	if err != nil {
@@ -351,7 +362,7 @@ func (p *codexProc) abort() error {
 
 func (p *codexProc) models() ([]listedModel, error) {
 	if p.proxied != nil {
-		return listed(providerResponses, p.proxied), nil
+		return listed(providerResponses, p.proxied, codexEfforts...), nil
 	}
 	res, err := p.rpc.call("model/list", map[string]any{}, rpcTimeout)
 	if err != nil {
@@ -359,9 +370,12 @@ func (p *codexProc) models() ([]listedModel, error) {
 	}
 	var list struct {
 		Data []struct {
-			ID          string `json:"id"`
-			Model       string `json:"model"`
-			DisplayName string `json:"displayName"`
+			ID                        string `json:"id"`
+			Model                     string `json:"model"`
+			DisplayName               string `json:"displayName"`
+			SupportedReasoningEfforts []struct {
+				ReasoningEffort string `json:"reasoningEffort"`
+			} `json:"supportedReasoningEfforts"`
 		} `json:"data"`
 	}
 	if err := json.Unmarshal(res, &list); err != nil {
@@ -373,7 +387,11 @@ func (p *codexProc) models() ([]listedModel, error) {
 		if id == "" {
 			id = m.ID
 		}
-		out = append(out, listedModel{Provider: "openai", ID: id, Name: m.DisplayName})
+		var efforts []string
+		for _, e := range m.SupportedReasoningEfforts {
+			efforts = append(efforts, e.ReasoningEffort)
+		}
+		out = append(out, listedModel{Provider: "openai", ID: id, Name: m.DisplayName, Efforts: sortEfforts(efforts)})
 	}
 	return out, nil
 }
@@ -383,6 +401,12 @@ func (p *codexProc) setModel(m modelRef) error {
 	p.mu.Lock()
 	p.next, p.current = m.ID, &modelRef{Provider: p.provider(), ID: m.ID}
 	p.mu.Unlock()
+	return nil
+}
+
+// setEffort applies from the next turn on, like setModel.
+func (p *codexProc) setEffort(level string) error {
+	p.rememberEffort(level)
 	return nil
 }
 

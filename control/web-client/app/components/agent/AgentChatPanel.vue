@@ -63,9 +63,12 @@ const uid = useId()
       :disabled="ws.phase !== 'open' || !ws.harnessInfo?.available"
       :models="ws.models"
       :model="ws.model"
+      :efforts="ws.efforts"
+      :effort="ws.effort"
       @send="ws.send"
       @stop="ws.stop"
       @model="ws.setModel"
+      @effort="ws.setEffort"
     />
   </div>
 </template>

@@ -116,7 +116,7 @@ func rememberGeminiCwd(cwd string) {
 	_, _ = f.WriteString(cwd + "\n")
 }
 
-func (h *geminiHarness) start(d *daemon, id, cwd string, model *modelRef) (proc, error) {
+func (h *geminiHarness) start(d *daemon, id, cwd string, model *modelRef, _ string) (proc, error) {
 	if id != "" {
 		for _, s := range h.list(d) {
 			if s.ID == id {
@@ -394,5 +394,7 @@ func (p *geminiProc) setModel(m modelRef) error {
 }
 
 func (p *geminiProc) rename(string) error { return errNoRename }
+
+func (p *geminiProc) setEffort(string) error { return errNoEffort }
 
 func (p *geminiProc) stop() { p.rpc.stop() }

@@ -40,6 +40,10 @@ export function useAgentWorkspace(vmId: () => string, reveal: (view: AgentView) 
   const model = ref('')
   // The last model picked per harness, so a new session does not start on its default.
   const preferredModels = useLocalStorage<Record<string, string>>('dummie:agent-models', {})
+  const efforts = computed(() => models.value.find(m => modelKey(m) === model.value)?.efforts ?? [])
+  // Empty is the harness's own default.
+  const effort = ref('')
+  const preferredEfforts = useLocalStorage<Record<string, string>>('dummie:agent-efforts', {})
   const newCwd = ref('')
   const sending = ref(false)
   const actionError = ref<string | null>(null)
@@ -86,6 +90,7 @@ export function useAgentWorkspace(vmId: () => string, reveal: (view: AgentView) 
     harness.value = name
     preferredHarness.value = name
     model.value = preferredModels.value[name] ?? ''
+    effort.value = preferredEfforts.value[name] ?? ''
   }
 
   function watchCwd(cwd: string) {
@@ -120,6 +125,7 @@ export function useAgentWorkspace(vmId: () => string, reveal: (view: AgentView) 
     alive.value = true
     chat.value = chatAdapter(res.harness).fromHistory(res.history, !!res.streaming)
     model.value = res.model ? modelKey(res.model) : ''
+    effort.value = res.effort ?? ''
     watchCwd(res.cwd)
     void router.replace({ query: { harness: res.harness, id: res.id } })
     void loadModels()
@@ -131,6 +137,7 @@ export function useAgentWorkspace(vmId: () => string, reveal: (view: AgentView) 
       const res = await sock.models(activeKey.value)
       sessionModels.value = res.models
       if (res.current) model.value = modelKey(res.current)
+      effort.value = res.effort
     }
     catch {
       sessionModels.value = []
@@ -155,7 +162,13 @@ export function useAgentWorkspace(vmId: () => string, reveal: (view: AgentView) 
     const picked = models.value.find(m => modelKey(m) === model.value)
     const res = activeId.value
       ? await sock.request({ t: 'open', harness: harness.value, id: activeId.value })
-      : await sock.request({ t: 'open', harness: harness.value, cwd: newCwd.value.trim(), model: picked && { provider: picked.provider, id: picked.id } })
+      : await sock.request({
+          t: 'open',
+          harness: harness.value,
+          cwd: newCwd.value.trim(),
+          model: picked && { provider: picked.provider, id: picked.id },
+          effort: efforts.value.includes(effort.value) ? effort.value : '',
+        })
     loadOpened(res)
     return res.key
   }
@@ -211,6 +224,25 @@ export function useAgentWorkspace(vmId: () => string, reveal: (view: AgentView) 
     }
     catch (e) {
       actionError.value = e instanceof Error ? e.message : 'Could not switch the model'
+    }
+  }
+
+  async function setEffort(level: string) {
+    if (!efforts.value.includes(level)) return
+    const remember = () => {
+      effort.value = level
+      preferredEfforts.value = { ...preferredEfforts.value, [harness.value]: level }
+    }
+    if (!activeKey.value || !alive.value) {
+      remember()
+      return
+    }
+    try {
+      await sock.setEffort(activeKey.value, level)
+      remember()
+    }
+    catch (e) {
+      actionError.value = e instanceof Error ? e.message : 'Could not change the effort'
     }
   }
 
@@ -286,6 +318,8 @@ export function useAgentWorkspace(vmId: () => string, reveal: (view: AgentView) 
     chat,
     models,
     model,
+    efforts,
+    effort,
     newCwd,
     sending,
     actionError,
@@ -305,6 +339,7 @@ export function useAgentWorkspace(vmId: () => string, reveal: (view: AgentView) 
     send,
     stop,
     setModel,
+    setEffort,
     gitInit,
     createCwd,
     renameSession,

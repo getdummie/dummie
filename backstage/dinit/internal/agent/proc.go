@@ -28,6 +28,9 @@ type proc interface {
 	abort() error
 	models() ([]listedModel, error)
 	setModel(m modelRef) error
+	// effort is the reasoning level last set, empty for the harness's default.
+	effort() string
+	setEffort(level string) error
 	rename(name string) error
 	// name is the one set through rename, which outlives the harness's store.
 	name() string
@@ -68,6 +71,7 @@ type base struct {
 	busy  bool
 	used  time.Time
 	named string
+	level string
 	// ready closes once start has returned, so no event or exit is reported
 	// for a session the daemon does not know yet.
 	ready chan struct{}
@@ -93,6 +97,20 @@ func (b *base) setName(n string) {
 	b.named = n
 	b.mu.Unlock()
 }
+
+func (b *base) effort() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.level
+}
+
+func (b *base) rememberEffort(level string) {
+	b.mu.Lock()
+	b.level = level
+	b.mu.Unlock()
+}
+
+var errNoEffort = errors.New("this harness has no effort setting")
 
 var errNoRename = errors.New("this harness cannot rename a session")
 

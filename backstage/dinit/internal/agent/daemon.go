@@ -230,7 +230,7 @@ func (d *daemon) proc(key string) (proc, bool) {
 
 // open attaches to the process already running a session, or starts one. An
 // empty id starts a new session in cwd.
-func (d *daemon) open(name, id, cwd string, model *modelRef) (proc, error) {
+func (d *daemon) open(name, id, cwd string, model *modelRef, effort string) (proc, error) {
 	h, err := d.harnessFor(name)
 	if err != nil {
 		return nil, err
@@ -254,7 +254,7 @@ func (d *daemon) open(name, id, cwd string, model *modelRef) (proc, error) {
 		return nil, err
 	}
 
-	p, err := h.start(d, id, cwd, model)
+	p, err := h.start(d, id, cwd, model, effort)
 	if err != nil {
 		return nil, err
 	}

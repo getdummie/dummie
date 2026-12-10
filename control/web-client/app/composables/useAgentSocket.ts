@@ -6,6 +6,7 @@ export interface AgentModel {
   provider: string
   id: string
   name?: string
+  efforts?: string[]
 }
 
 export interface AgentHarness {
@@ -194,9 +195,9 @@ export function useAgentSocket(vmId: () => string) {
     await request({ t: 'abort', key })
   }
 
-  async function models(key: string): Promise<{ models: AgentModel[], current: AgentModel | null }> {
+  async function models(key: string): Promise<{ models: AgentModel[], current: AgentModel | null, effort: string }> {
     const m = await request({ t: 'models', key })
-    return { models: m.models ?? [], current: m.current ?? null }
+    return { models: m.models ?? [], current: m.current ?? null, effort: m.effort ?? '' }
   }
 
   async function rename(harness: string, id: string, name: string) {
@@ -205,6 +206,10 @@ export function useAgentSocket(vmId: () => string) {
 
   async function setModel(key: string, model: AgentModel) {
     await request({ t: 'set_model', key, model: { provider: model.provider, id: model.id } })
+  }
+
+  async function setEffort(key: string, effort: string) {
+    await request({ t: 'set_effort', key, effort })
   }
 
   // Without dest the file goes to dinit's uploads directory, for chat attachments.
@@ -290,7 +295,7 @@ export function useAgentSocket(vmId: () => string) {
     ws = null
   }
 
-  return { phase, error, hello, sessions, diff, connect, close, request, prompt, abort, models, setModel, rename, upload, readFile, readRaw, writeFile, list, remove, watch, on }
+  return { phase, error, hello, sessions, diff, connect, close, request, prompt, abort, models, setModel, setEffort, rename, upload, readFile, readRaw, writeFile, list, remove, watch, on }
 }
 
 function fromBase64(s: string): Uint8Array<ArrayBuffer> {

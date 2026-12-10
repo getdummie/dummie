@@ -19,7 +19,7 @@ func (piHarness) renames() bool                   { return true }
 func (piHarness) presetModels() []listedModel     { return configuredModels() }
 func (piHarness) list(d *daemon) []sessionSummary { return piSessions() }
 
-func (piHarness) start(d *daemon, id, cwd string, model *modelRef) (proc, error) {
+func (piHarness) start(d *daemon, id, cwd string, model *modelRef, effort string) (proc, error) {
 	file := ""
 	if id != "" {
 		f, err := findPiSession(id)
@@ -41,6 +41,11 @@ func (piHarness) start(d *daemon, id, cwd string, model *modelRef) (proc, error)
 			log.Printf("agent: pi kept its default model: %v", err)
 		}
 	}
+	if effort != "" {
+		if err := p.setEffort(effort); err != nil {
+			log.Printf("agent: pi kept its default thinking level: %v", err)
+		}
+	}
 	return p, nil
 }
 
@@ -60,6 +65,15 @@ type piState struct {
 	SessionFile string    `json:"sessionFile"`
 	SessionID   string    `json:"sessionId"`
 	Model       *modelRef `json:"model"`
+	Thinking    string    `json:"thinkingLevel"`
+}
+
+// piLevels are pi's thinking levels; it clamps them to what the model takes.
+var piLevels = []string{"off", "minimal", "low", "medium", "high", "xhigh"}
+
+type piListedModel struct {
+	listedModel
+	Reasoning bool `json:"reasoning"`
 }
 
 type piResponse struct {
@@ -92,6 +106,7 @@ func startPi(d *daemon, cwd, file string) (*piProc, error) {
 		}
 	}
 	p.sessionID = st.SessionID
+	p.rememberEffort(st.Thinking)
 	close(p.ready)
 	if err != nil {
 		p.stop()
@@ -201,12 +216,37 @@ func (p *piProc) models() ([]listedModel, error) {
 		return nil, err
 	}
 	var m struct {
-		Models []listedModel `json:"models"`
+		Models []piListedModel `json:"models"`
 	}
 	if err := json.Unmarshal(data, &m); err != nil {
 		return nil, err
 	}
-	return m.Models, nil
+	out := make([]listedModel, 0, len(m.Models))
+	for _, lm := range m.Models {
+		if lm.Reasoning {
+			lm.Efforts = piLevels
+		}
+		out = append(out, lm.listedModel)
+	}
+	return out, nil
+}
+
+// effort asks pi, which clamps a level the model does not take.
+func (p *piProc) effort() string {
+	data, err := p.call(map[string]any{"type": "get_state"}, rpcTimeout)
+	var st piState
+	if err != nil || json.Unmarshal(data, &st) != nil {
+		return p.base.effort()
+	}
+	return st.Thinking
+}
+
+func (p *piProc) setEffort(level string) error {
+	if _, err := p.call(map[string]any{"type": "set_thinking_level", "level": level}, rpcTimeout); err != nil {
+		return err
+	}
+	p.rememberEffort(level)
+	return nil
 }
 
 func (p *piProc) setModel(m modelRef) error {
