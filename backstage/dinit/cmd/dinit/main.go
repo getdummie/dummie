@@ -20,6 +20,7 @@ const usage = `usage:
   dinit upgrade [--source <url|path>] [--version X.Y.Z] [--sha256 <hex>]
   dinit agent attach [--tld <tld>]
   dinit agent serve
+  dinit agent browser-mcp [--sock <path>]
   dinit init-script`
 
 func main() {
@@ -53,6 +54,8 @@ func runAgent(args []string) int {
 			return agent.Attach(version, args[1:])
 		case "serve":
 			return agent.Serve(version)
+		case "browser-mcp":
+			return agent.BrowserMCP(version, args[1:])
 		}
 	}
 	fmt.Fprintln(os.Stderr, usage)

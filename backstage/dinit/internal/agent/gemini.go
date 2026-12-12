@@ -193,7 +193,10 @@ func (p *geminiProc) begin(id, cwd string) error {
 	}
 	_ = json.Unmarshal(res, &caps)
 
-	params := map[string]any{"cwd": cwd, "mcpServers": []any{}}
+	bin, binArgs := p.d.browserMCPCommand()
+	params := map[string]any{"cwd": cwd, "mcpServers": []any{map[string]any{
+		"name": browserServerName, "command": bin, "args": binArgs, "env": []any{},
+	}}}
 	if id == "" {
 		res, err = p.rpc.call("session/new", params, rpcTimeout)
 	} else {

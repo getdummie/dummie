@@ -25,6 +25,9 @@ type client struct {
 	gone      chan struct{}
 
 	mu      sync.Mutex
+	browser bool
+	// bridge is a browser-mcp call waiting on its answer; broadcasts skip it.
+	bridge  bool
 	watch   string
 	uploads map[string]*upload
 	writes  map[string]*bytes.Buffer
@@ -56,6 +59,13 @@ type request struct {
 	Dest      string `json:"dest"`
 	Overwrite bool   `json:"overwrite"`
 	Download  bool   `json:"download"`
+
+	Browser bool            `json:"browser"`
+	Tool    string          `json:"tool"`
+	Args    json.RawMessage `json:"args"`
+	Call    string          `json:"call"`
+	Content json.RawMessage `json:"content"`
+	IsError bool            `json:"is_error"`
 }
 
 type attachment struct {
@@ -75,6 +85,7 @@ func (d *daemon) serveClient(conn net.Conn) {
 		d.mu.Lock()
 		delete(d.clients, c)
 		d.mu.Unlock()
+		d.browser.forget(c)
 		c.setWatch("")
 		c.abortUploads()
 		c.close()
@@ -95,6 +106,18 @@ func (d *daemon) serveClient(conn net.Conn) {
 		}
 		c.dispatch(r)
 	}
+}
+
+func (c *client) isBrowser() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.browser
+}
+
+func (c *client) isBridge() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.bridge
 }
 
 func (c *client) close() {
@@ -145,12 +168,20 @@ func (c *client) fail(r request, err error) {
 func (c *client) dispatch(r request) {
 	switch r.T {
 	case "hello":
+		if r.Browser {
+			c.mu.Lock()
+			c.browser = true
+			c.mu.Unlock()
+		}
 		c.send(c.d.hello())
 	case "sessions":
 		c.send(map[string]any{"t": "sessions", "req": r.Req, "sessions": c.d.sessions()})
 	case "open":
 		go c.open(r)
 	case "prompt":
+		if c.isBrowser() {
+			c.d.browser.use(c)
+		}
 		go c.prompt(r)
 	case "abort":
 		go c.withProc(r, func(p proc) error { return p.abort() })
@@ -192,6 +223,13 @@ func (c *client) dispatch(r request) {
 		c.writeFile(r)
 	case "read_raw":
 		go c.readRaw(r)
+	case "browser_call":
+		c.mu.Lock()
+		c.bridge = true
+		c.mu.Unlock()
+		go c.browserCall(r)
+	case "browser_result":
+		c.d.finishBrowserCall(r.Call, browserReply{Content: r.Content, IsError: r.IsError})
 	case "retire":
 		c.d.retire()
 	default:
@@ -212,7 +250,7 @@ func (d *daemon) hello() map[string]any {
 	}
 	return map[string]any{
 		"t": "hello", "version": d.version, "home": d.home, "cwd": d.defaultCwd(),
-		"harnesses": harnesses,
+		"harnesses": harnesses, "browser_tools": true,
 	}
 }
 

@@ -35,6 +35,7 @@ type daemon struct {
 	watches   map[string]*watch
 	lastBusy  time.Time
 	retiring  bool
+	browser   browserCalls
 }
 
 // Serve runs the daemon until it has been idle for idleExit: no browser
@@ -140,9 +141,11 @@ func (d *daemon) anyStreaming() bool {
 func (d *daemon) idle() bool {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	if len(d.clients) > 0 {
-		d.lastBusy = time.Now()
-		return false
+	for c := range d.clients {
+		if !c.isBridge() {
+			d.lastBusy = time.Now()
+			return false
+		}
 	}
 	for _, p := range d.procs {
 		if p.isStreaming() {
@@ -213,7 +216,9 @@ func (d *daemon) broadcast(v any) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	for c := range d.clients {
-		c.sendRaw(b)
+		if !c.isBridge() {
+			c.sendRaw(b)
+		}
 	}
 }
 

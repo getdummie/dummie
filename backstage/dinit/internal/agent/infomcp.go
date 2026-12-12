@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"os"
 	"path/filepath"
 )
 
@@ -29,6 +30,26 @@ func refreshInfoMCP(tld string) error {
 	return writeEntries(path, "mcpServers", map[string]any{mcpServerName: piMCPServer{
 		URL:         base + "/mcp",
 		Description: "Read-only details about this VM and its owner's account",
+	}})
+}
+
+type piMCPStdio struct {
+	Command     string   `json:"command"`
+	Args        []string `json:"args"`
+	Description string   `json:"description,omitempty"`
+}
+
+// refreshBrowserMCP points pi at this binary's browser bridge; pi takes MCP
+// servers only from its config file.
+func refreshBrowserMCP() error {
+	self, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	return writeEntries(filepath.Join(piDir(), "mcp.json"), "mcpServers", map[string]any{browserServerName: piMCPStdio{
+		Command:     self,
+		Args:        []string{"agent", "browser-mcp"},
+		Description: "The user's own web browser, through the dummie extension",
 	}})
 }
 

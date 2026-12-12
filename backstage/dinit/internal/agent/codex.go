@@ -120,6 +120,12 @@ func (h *codexHarness) start(d *daemon, id, cwd string, model *modelRef, effort 
 		p.next = model.ID
 	}
 
+	bin, binArgs := d.browserMCPCommand()
+	quoted, _ := json.Marshal(binArgs)
+	args = append(args,
+		"-c", fmt.Sprintf("mcp_servers.%s.command=%q", browserServerName, bin),
+		"-c", fmt.Sprintf("mcp_servers.%s.args=%s", browserServerName, quoted),
+		"-c", fmt.Sprintf("mcp_servers.%s.tool_timeout_sec=%d", browserServerName, int(browserTimeout.Seconds())))
 	cmd := exec.Command("codex", args...)
 	cmd.Dir, cmd.Env = cwd, env
 	p.rpc = &jsonrpc{stdio: newStdio(cmd), onNotify: p.notified, onRequest: p.requested}

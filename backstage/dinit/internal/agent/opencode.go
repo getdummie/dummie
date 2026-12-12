@@ -72,12 +72,24 @@ type ocServer struct {
 	cancel context.CancelFunc
 }
 
-// opencodeConfig adds the fleet's proxy as two providers. opencode merges it
-// over the user's own config, which is never written.
-func opencodeConfig() string {
+// opencodeConfig adds the browser bridge and, with the fleet's proxy, two
+// providers. opencode merges it over the user's own config, never written.
+func opencodeConfig(d *daemon) string {
+	bin, binArgs := d.browserMCPCommand()
+	doc := map[string]any{"mcp": map[string]any{
+		browserServerName: map[string]any{"type": "local", "command": append([]string{bin}, binArgs...), "enabled": true},
+	}}
+	if providers := opencodeProviders(); len(providers) > 0 {
+		doc["provider"] = providers
+	}
+	b, _ := json.Marshal(doc)
+	return string(b)
+}
+
+func opencodeProviders() map[string]any {
 	px, ok := loadProxy()
 	if !ok {
-		return ""
+		return nil
 	}
 	provider := func(npm string, ids []string) map[string]any {
 		models := map[string]any{}
@@ -93,11 +105,7 @@ func opencodeConfig() string {
 	if ids := px.responsesModels(); len(ids) > 0 {
 		providers[providerResponses] = provider("@ai-sdk/openai", ids)
 	}
-	if len(providers) == 0 {
-		return ""
-	}
-	b, _ := json.Marshal(map[string]any{"provider": providers})
-	return string(b)
+	return providers
 }
 
 // server returns the running server, starting one if needed.
@@ -120,9 +128,7 @@ func (h *opencodeHarness) server(d *daemon) (*ocServer, error) {
 	cmd := exec.Command("opencode", "serve", "--hostname", "127.0.0.1", "--port", "0")
 	cmd.Dir = d.home
 	cmd.Env = append(os.Environ(), "OPENCODE_SERVER_PASSWORD="+srv.pass)
-	if cfg := opencodeConfig(); cfg != "" {
-		cmd.Env = append(cmd.Env, "OPENCODE_CONFIG_CONTENT="+cfg)
-	}
+	cmd.Env = append(cmd.Env, "OPENCODE_CONFIG_CONTENT="+opencodeConfig(d))
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	cmd.Stderr = &srv.stderr
 	stdout, err := cmd.StdoutPipe()

@@ -99,6 +99,9 @@ func Attach(version string, args []string) int {
 			log.Printf("agent: mcp.json not refreshed: %v", err)
 		}
 	}
+	if err := refreshBrowserMCP(); err != nil {
+		log.Printf("agent: browser entry in mcp.json not refreshed: %v", err)
+	}
 
 	id := binaryID(version)
 	conn, err := dialOrStart(dir, id, logf)

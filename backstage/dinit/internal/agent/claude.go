@@ -173,6 +173,11 @@ func (h *claudeHarness) start(d *daemon, id, cwd string, model *modelRef, effort
 		p.rememberEffort(effort)
 		args = append(args, "--effort", effort)
 	}
+	bin, binArgs := d.browserMCPCommand()
+	mcp, _ := json.Marshal(map[string]any{"mcpServers": map[string]any{
+		browserServerName: map[string]any{"type": "stdio", "command": bin, "args": binArgs},
+	}})
+	args = append(args, "--mcp-config", string(mcp))
 	// claude refuses to skip permission prompts as root outside a sandbox,
 	// and a vm is one.
 	if os.Geteuid() == 0 {
