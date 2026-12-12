@@ -1,0 +1,8 @@
+ARG BUN_VERSION=1.4.5
+
+FROM docker.io/oven/bun:${BUN_VERSION} AS bun
+RUN mkdir /out && cp /usr/local/bin/bun /out/bun && ln -s bun /out/bunx
+
+FROM localhost/chromium-browser
+
+COPY --from=bun /out/ /usr/local/bin/

@@ -1,0 +1,32 @@
+services:
+  dext:
+    build:
+      context: .
+      dockerfile: Containerfile
+      args:
+        UID: ${UID:-1000}
+        GID: ${GID:-1000}
+        BUN_VERSION: ${BUN_VERSION:-1.4.5}
+    working_dir: /app
+    # init: true
+    entrypoint: bun run dev
+    environment:
+      WAYLAND_DISPLAY: ${WAYLAND_DISPLAY:?WAYLAND_DISPLAY is not set, are you in a Wayland session?}
+      PULSE_SERVER: unix:/tmp/runtime/pulse/native
+      XDG_SESSION_TYPE: wayland
+      TZ: Asia/Kolkata
+      CHROME_PATH: /usr/bin/chromium
+    volumes:
+      - .:/app
+      - ${XDG_RUNTIME_DIR}/${WAYLAND_DISPLAY}:/tmp/runtime/${WAYLAND_DISPLAY}
+      - ${XDG_RUNTIME_DIR}/pulse:/tmp/runtime/pulse
+      - ${XDG_RUNTIME_DIR}/firefox-bus:/tmp/runtime/bus
+      - /run/udev:/run/udev:ro
+    devices:
+      - /dev/dri
+    network_mode: host
+    userns_mode: keep-id
+    group_add:
+      - keep-groups
+    shm_size: 2g
+    mem_limit: 8g
