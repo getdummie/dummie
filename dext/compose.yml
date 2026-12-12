@@ -1,14 +1,13 @@
 services:
-  dext:
+  chromium:
     build:
       context: .
-      dockerfile: Containerfile
+      dockerfile: Containerfile.chromium
       args:
         UID: ${UID:-1000}
         GID: ${GID:-1000}
         BUN_VERSION: ${BUN_VERSION:-1.4.5}
     working_dir: /app
-    # init: true
     entrypoint: bun run dev
     environment:
       WAYLAND_DISPLAY: ${WAYLAND_DISPLAY:?WAYLAND_DISPLAY is not set, are you in a Wayland session?}
@@ -28,5 +27,35 @@ services:
     userns_mode: keep-id
     group_add:
       - keep-groups
+    shm_size: 1g
+    mem_limit: 1g
+
+  firefox:
+    build:
+      context: .
+      dockerfile: Containerfile.firefox
+      args:
+        UID: ${UID:-1000}
+        GID: ${GID:-1000}
+    working_dir: /app
+    entrypoint: bun run dev:firefox
+    environment:
+      WAYLAND_DISPLAY: ${WAYLAND_DISPLAY:?WAYLAND_DISPLAY is not set, are you in a Wayland session?}
+      PULSE_SERVER: unix:/tmp/runtime/pulse/native
+      XDG_SESSION_TYPE: wayland
+      TZ: Asia/Kolkata
+      FIREFOX_PATH: /opt/firefox/firefox
+    volumes:
+      - .:/app
+      - ${XDG_RUNTIME_DIR}/${WAYLAND_DISPLAY}:/tmp/runtime/${WAYLAND_DISPLAY}
+      - ${XDG_RUNTIME_DIR}/pulse:/tmp/runtime/pulse
+      - ${XDG_RUNTIME_DIR}/firefox-bus:/tmp/runtime/bus
+      - /run/udev:/run/udev:ro
+    devices:
+      - /dev/dri
+    network_mode: host
+    userns_mode: keep-id
+    group_add:
+      - keep-groups
     shm_size: 2g
-    mem_limit: 8g
+    mem_limit: 2g

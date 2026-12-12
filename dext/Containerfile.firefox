@@ -1,0 +1,14 @@
+ARG BUN_VERSION=1.4.5
+ARG NODE_VERSION=24
+
+FROM docker.io/oven/bun:${BUN_VERSION} AS bun
+RUN mkdir /out && cp /usr/local/bin/bun /out/bun && ln -s bun /out/bunx
+
+# web-ext catches Firefox's early ECONNREFUSED with node:domain, which bun only
+# stubs; with a real node on PATH, `bun run` runs wxt's node shebang under it.
+FROM docker.io/library/node:${NODE_VERSION}-slim AS node
+
+FROM localhost/firefox-browser
+
+COPY --from=bun /out/ /usr/local/bin/
+COPY --from=node /usr/local/bin/node /usr/local/bin/node
