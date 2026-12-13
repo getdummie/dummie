@@ -1,0 +1,8 @@
+node_modules
+.output
+.wxt
+.vscode
+web-ext.config.ts
+stats.html
+stats-*.json
+*.log

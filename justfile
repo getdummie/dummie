@@ -63,7 +63,9 @@ release bump:
 
   if [ "$next" != "$prev" ]; then
     echo "$next" > VERSION
-    git add VERSION
+    # dext keeps its own copy so the source zip AMO rebuilds is self-contained.
+    sed -i -E 's/^(  "version": )"[^"]*"/\1"'"$next"'"/' dext/package.json
+    git add VERSION dext/package.json
     git commit -m "chore: release ${tag}"
   fi
   git tag -a "$tag" -m "$tag"
@@ -72,6 +74,18 @@ release bump:
   just _goreleaser release --clean
   just release-image "$next"
   just release-website-image "$next"
+
+# build the store zips for the chrome web store and AMO, in a container, into
+# dext/.output/release: the extension, plus the sources zip AMO needs to review.
+release-extension:
+  #!/usr/bin/env bash
+  set -euo pipefail
+  v=$(tr -d '[:space:]' < VERSION)
+  grep -q "\"version\": \"${v}\"" dext/package.json || { echo "dext/package.json is not at ${v}" >&2; exit 1; }
+  out=dext/.output/release
+  rm -rf "$out"
+  docker buildx build -f dext/Containerfile.release --output "type=local,dest=${out}" dext/
+  ls -1 "$out"
 
 # build both images without tagging or pushing, to prove they build. Used as the
 # release preflight; VERSION is a placeholder because nothing here is published.

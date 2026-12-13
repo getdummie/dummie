@@ -5,13 +5,21 @@ export default defineConfig({
   modules: ['@wxt-dev/module-vue'],
   manifest: ({ browser }) => ({
     name: 'dummie',
+    homepage_url: 'https://www.dummie.dev',
     description: 'Chat with the agent on your dummie VM, with your browser as its context',
     // The dummie URL is only known at runtime, and the agent's tools read whatever page is open.
     host_permissions: ['<all_urls>'],
     permissions: ['storage', 'tabs', 'scripting', ...(browser === 'firefox' ? [] : ['sidePanel'])],
     action: { default_title: 'Open dummie' },
     ...(browser === 'firefox' && {
-      browser_specific_settings: { gecko: { id: 'dext@dummie', strict_min_version: '128.0' } },
+      browser_specific_settings: {
+        gecko: {
+          id: 'dext@dummie.dev',
+          strict_min_version: '140.0',
+          // Tab urls, page text and screenshots go to the user's own dummie server.
+          data_collection_permissions: { required: ['browsingActivity', 'websiteContent'] },
+        },
+      },
     }),
   }),
   vite: () => ({

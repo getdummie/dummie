@@ -1,6 +1,6 @@
 # dummie browser extension
 
-A Chrome side panel that talks to the coding agent on one of your dummie VMs, with your browser as its context.
+A Chrome side panel (a sidebar in Firefox) that talks to the coding agent on one of your dummie VMs, with your browser as its context.
 
 1. First run asks for the dummie URL (the console's address).
 2. Sign in with a password, or with SSO, which finishes in a new tab.
@@ -27,6 +27,18 @@ bun install
 bun run dev        # or: podman compose up
 bun run build      # .output/chrome-mv3
 ```
+
+## Build for the stores
+
+Reviewers: this builds the exact zips submitted to the Chrome Web Store and addons.mozilla.org. Needs [bun](https://bun.sh) 1.4.5 and Node 24 on Linux or macOS.
+
+```sh
+bun install --frozen-lockfile
+bun run zip            # .output/dummie-extension-<version>-chrome.zip
+bun run zip:firefox    # .output/dummie-extension-<version>-firefox.zip (+ -sources.zip)
+```
+
+The unpacked Firefox build is in `.output/firefox-mv3`. Maintainers run `just release-extension` from the repo root, which builds the same zips in a container (`Containerfile.release`) into `.output/release`. The version follows the repo's `VERSION` file, which `just release` copies into `package.json`.
 
 The UI uses shadcn-vue components from `components/ui` (see `components.json`).
 
