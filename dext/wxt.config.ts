@@ -19,6 +19,7 @@ export default defineConfig({
           // Tab urls, page text and screenshots go to the user's own dummie server.
           data_collection_permissions: { required: ['browsingActivity', 'websiteContent'] },
         },
+        gecko_android: { strict_min_version: '142.0' },
       },
     }),
   }),
