@@ -24,3 +24,7 @@ web-ext.config.ts
 *.njsproj
 *.sln
 *.sw?
+
+# rendered from store/*.svg; panel.png is a source the marquee embeds
+store/*.png
+!store/panel.png

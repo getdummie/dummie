@@ -1,0 +1,36 @@
+<svg width="440" height="280" viewBox="0 0 440 280" xmlns="http://www.w3.org/2000/svg" fill="none">
+  <defs>
+    <pattern id="grid" width="22" height="22" patternUnits="userSpaceOnUse">
+      <path d="M22 0H0V22" stroke="#E4E9E7" stroke-width="1"/>
+    </pattern>
+    <linearGradient id="fade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity="0"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="1"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="440" height="280" fill="#FFFFFF"/>
+  <rect width="440" height="280" fill="url(#grid)"/>
+  <rect y="100" width="440" height="180" fill="url(#fade)"/>
+
+  <g transform="translate(36 36)">
+    <rect width="44" height="44" rx="10" fill="#48D597"/>
+    <g transform="translate(22 22) scale(0.378) translate(-50 -50)" stroke="#0B1A1E">
+      <circle cx="50" cy="50" r="44" stroke-width="5"/>
+      <line x1="28" y1="39" x2="72" y2="39" stroke-width="1.5"/>
+      <polygon points="50,27 72,39 50,51 28,39" fill="#0B1A1E" stroke="none"/>
+      <line x1="50" y1="27" x2="50" y2="51" stroke-width="1.5"/>
+    </g>
+    <text x="58" y="31" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="24" font-weight="600" fill="#0B1A1E">
+      <tspan fill="#2F9E72">dumm</tspan>ie<tspan fill="#2F9E72">/</tspan>
+    </text>
+  </g>
+
+  <text x="36" y="160" font-family="Archivo, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="38" font-weight="600" letter-spacing="-1" fill="#0B1A1E">Your VM's agent,</text>
+  <text x="36" y="204" font-family="Archivo, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="38" font-weight="600" letter-spacing="-1" fill="#6B7674">in your browser</text>
+
+  <g transform="translate(36 236)">
+    <rect width="10" height="10" rx="2" fill="#48D597"/>
+    <text x="20" y="10" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="12" letter-spacing="2" fill="#2F9E72">SEES THE PAGE YOU'RE ON</text>
+  </g>
+</svg>
