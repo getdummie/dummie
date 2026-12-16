@@ -232,6 +232,28 @@ async function refreshDenied() {
   }
 }
 
+const targetsRefreshing = ref(false)
+
+async function refreshTargets() {
+  if (targetsRefreshing.value) return
+  targetsRefreshing.value = true
+  loadError.value = null
+  const started = Date.now()
+  try {
+    await loadTargets()
+  }
+  catch (e) {
+    loadError.value = e instanceof Error ? e.message : 'Could not load the allowed destinations'
+  }
+  finally {
+    const shown = Date.now() - started
+    if (shown < 450) {
+      await new Promise(resolve => setTimeout(resolve, 450 - shown))
+    }
+    targetsRefreshing.value = false
+  }
+}
+
 const addOpen = ref(false)
 const adding = ref(false)
 const addError = ref<string | null>(null)
@@ -1073,6 +1095,17 @@ function groupMeta(g: VmGroup) {
             </form>
           </DialogContent>
         </Dialog>
+        <Button
+          variant="outline"
+          size="sm"
+          class="font-mono text-xs"
+          :disabled="targetsRefreshing"
+          aria-label="Refresh allowed destinations"
+          @click="refreshTargets"
+        >
+          <RefreshCw :class="['size-4', targetsRefreshing && 'animate-spin']" aria-hidden="true" />
+          <span class="sr-only @md:not-sr-only">Refresh</span>
+        </Button>
         </div>
 
         <Dialog v-model:open="addOpen" @update:open="(v: boolean) => !v && resetTargetForm()">
