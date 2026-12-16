@@ -1,6 +1,8 @@
 import { reactive, toRaw, watch } from 'vue'
 import { browser } from 'wxt/browser'
 
+export type Theme = 'system' | 'light' | 'dark'
+
 export interface Settings {
   base: string
   vmId: string
@@ -12,6 +14,7 @@ export interface Settings {
   autoApprove: boolean
   // Firefox container SSO opens in; empty for none.
   container: string
+  theme: Theme
 }
 
 export const settings = reactive<Settings>({
@@ -23,6 +26,7 @@ export const settings = reactive<Settings>({
   cwds: {},
   autoApprove: false,
   container: '',
+  theme: 'system',
 })
 
 export async function loadSettings() {
