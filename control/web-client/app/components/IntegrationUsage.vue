@@ -7,18 +7,32 @@ const props = defineProps<{
   repo?: string
   scheme?: string
   gitlab?: boolean
+  upstream?: string
 }>()
 
 const scheme = computed(() => props.scheme || 'https')
 const repo = computed(() => props.repo || (props.gitlab ? '<group>/<project>' : '<owner>/<repo>'))
 
 const cloneCmd = computed(() => `git clone ${scheme.value}://${props.host}/${repo.value}.git`)
-const gitConfig = computed(() => [
-  `[url "${scheme.value}://${props.host}/"]`,
-  '    insteadOf = https://github.com/',
-  '    insteadOf = git@github.com:',
-  '    insteadOf = ssh://git@github.com/',
-].join('\n'))
+const upstreamURL = computed(() => {
+  if (!props.gitlab) return new URL('https://github.com')
+  try {
+    return props.upstream ? new URL(props.upstream) : null
+  }
+  catch {
+    return null
+  }
+})
+const gitConfig = computed(() => {
+  const u = upstreamURL.value
+  if (!u) return ''
+  return [
+    `[url "${scheme.value}://${props.host}/"]`,
+    `    insteadOf = ${u.origin}${u.pathname.replace(/\/+$/, '')}/`,
+    `    insteadOf = git@${u.hostname}:`,
+    `    insteadOf = ssh://git@${u.hostname}/`,
+  ].join('\n')
+})
 const ghCmd = computed(() => `export GH_HOST=${props.host}\nexport GH_ENTERPRISE_TOKEN=unused`)
 
 const copied = ref<string | null>(null)
@@ -38,10 +52,10 @@ async function copy(key: string, value: string) {
 
 <template>
   <div class="space-y-3">
-    <div v-if="!gitlab">
+    <div v-if="gitConfig">
       <div class="flex items-center justify-between gap-2">
         <p class="text-xs text-muted-foreground">
-          Add to <span class="font-mono">~/.gitconfig</span> in the VM, then use github.com URLs as usual
+          Add to <span class="font-mono">~/.gitconfig</span> in the VM, then use {{ upstreamURL?.hostname }} URLs as usual
         </p>
         <Button variant="ghost" size="sm" aria-label="Copy the git config" @click="copy('gitconfig', gitConfig)">
           <component :is="copied === 'gitconfig' ? Check : Copy" class="size-3.5" aria-hidden="true" />

@@ -18,6 +18,7 @@ interface VMIntegration {
   name: string
   kind: string
   instance?: string
+  base_url?: string
   readonly: boolean
   all_repos: boolean
   repos?: string[]
@@ -93,13 +94,13 @@ onMounted(load)
 // instance it has an integration attached for.
 const usageHosts = computed(() => {
   if (!props.domain) return []
-  const out = new Map<string, boolean>()
+  const out = new Map<string, { gitlab: boolean, upstream?: string }>()
   for (const a of attached.value.values()) {
     if (a.kind === 'http') continue
     const name = a.kind === 'gitlab' ? a.instance : 'github'
-    if (name) out.set(`${name}.int.${props.domain}`, a.kind === 'gitlab')
+    if (name) out.set(`${name}.int.${props.domain}`, { gitlab: a.kind === 'gitlab', upstream: a.base_url })
   }
-  return [...out].map(([host, gitlab]) => ({ host, gitlab }))
+  return [...out].map(([host, u]) => ({ host, ...u }))
 })
 
 // The other github kind already attached here, which this one cannot join.
@@ -234,7 +235,7 @@ async function saveScope(i: Integration) {
         </li>
       </ul>
       <div v-for="u in usageHosts" :key="u.host" class="mt-4">
-        <IntegrationUsage :host="u.host" :gitlab="u.gitlab" />
+        <IntegrationUsage :host="u.host" :gitlab="u.gitlab" :upstream="u.upstream" />
       </div>
     </template>
 
@@ -374,7 +375,7 @@ async function saveScope(i: Integration) {
       </ul>
 
       <div v-for="u in usageHosts" :key="u.host" class="mt-4">
-        <IntegrationUsage :host="u.host" :gitlab="u.gitlab" />
+        <IntegrationUsage :host="u.host" :gitlab="u.gitlab" :upstream="u.upstream" />
       </div>
     </template>
   </section>

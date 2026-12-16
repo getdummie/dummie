@@ -429,7 +429,7 @@ const usage = computed(() => {
               <p class="text-xs text-muted-foreground">From inside an attached VM</p>
               <pre class="mt-1 overflow-x-auto rounded-md bg-muted px-3 py-2 font-mono text-xs">curl https://{{ usage.host }}/</pre>
             </template>
-            <IntegrationUsage v-else :host="usage.host" :repo="usage.repo" :gitlab="isGitLab" />
+            <IntegrationUsage v-else :host="usage.host" :repo="usage.repo" :gitlab="isGitLab" :upstream="item?.base_url" />
           </div>
         </section>
       </template>

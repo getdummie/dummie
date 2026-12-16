@@ -541,6 +541,7 @@ func (h *IntegrationHandler) ListForVM(c *echo.Context) error {
 			Readonly: r.Readonly,
 			AllRepos: r.AllRepos,
 			Instance: r.GitLabInstanceName.String,
+			BaseURL:  r.GitLabBaseURL.String,
 			Flavor:   r.GitLabFlavor.String,
 		}
 		// Exactly what this vm can reach: the repositories picked for the

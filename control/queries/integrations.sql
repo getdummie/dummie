@@ -151,7 +151,7 @@ WHERE vi.integration_id = $1
 ORDER BY v.name;
 
 -- name: ListVMIntegrationsForOwner :many
-SELECT i.id, i.name, i.kind, i.readonly, i.all_repos, g.name AS gitlab_instance_name, g.flavor AS gitlab_flavor
+SELECT i.id, i.name, i.kind, i.readonly, i.all_repos, g.name AS gitlab_instance_name, g.flavor AS gitlab_flavor, g.base_url AS gitlab_base_url
 FROM vm_integrations vi
 JOIN integrations i ON i.id = vi.integration_id
 LEFT JOIN gitlab_instances g ON g.id = i.gitlab_instance_id
