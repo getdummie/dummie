@@ -9,7 +9,7 @@ export default defineConfig({
     description: 'Chat with the agent on your dummie VM, with your browser as its context',
     // The dummie URL is only known at runtime, and the agent's tools read whatever page is open.
     host_permissions: ['<all_urls>'],
-    permissions: ['storage', 'tabs', 'scripting', ...(browser === 'firefox' ? [] : ['sidePanel'])],
+    permissions: ['storage', 'tabs', 'scripting', ...(browser === 'firefox' ? ['contextualIdentities', 'cookies'] : ['sidePanel'])],
     action: { default_title: 'Open dummie' },
     ...(browser === 'firefox' && {
       browser_specific_settings: {

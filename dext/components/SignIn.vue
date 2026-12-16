@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, useId } from 'vue'
 import { browser } from 'wxt/browser'
+import ContainerPicker from '@/components/ContainerPicker.vue'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { oidcProviders, oidcStartURL, refresh, signin, type AuthUser, type OIDCProvider } from '@/lib/api'
+import { adoptSession, containerSession, listContainers, type Container } from '@/lib/containers'
 import { settings } from '@/lib/settings'
 
 const emit = defineEmits<{ signedIn: [user: AuthUser], changeServer: [] }>()
@@ -15,11 +17,12 @@ const password = ref('')
 const busy = ref(false)
 const error = ref<string | null>(null)
 const providers = ref<OIDCProvider[]>([])
+const containers = ref<Container[]>([])
 const waiting = ref<string | null>(null)
 let cancelled = false
 
 onMounted(async () => {
-  providers.value = await oidcProviders()
+  [providers.value, containers.value] = await Promise.all([oidcProviders(), listContainers()])
 })
 onBeforeUnmount(() => {
   cancelled = true
@@ -44,12 +47,14 @@ async function submit() {
 async function sso(p: OIDCProvider) {
   error.value = null
   waiting.value = p.slug
-  const tab = await browser.tabs.create({ url: oidcStartURL(p.slug) })
-  const until = Date.now() + 5 * 60_000
+  const store = containers.value.find(c => c.cookieStoreId === settings.container)?.cookieStoreId
   try {
+    const previous = store ? (await containerSession(store))?.value : undefined
+    const tab = await browser.tabs.create({ url: oidcStartURL(p.slug), ...(store && { cookieStoreId: store }) })
+    const until = Date.now() + 5 * 60_000
     while (!cancelled && Date.now() < until) {
       await new Promise(r => setTimeout(r, 2000))
-      const user = await refresh()
+      const user = !store || await adoptSession(store, previous) ? await refresh() : null
       if (user) {
         if (tab.id) await browser.tabs.remove(tab.id).catch(() => {})
         emit('signedIn', user)
@@ -61,6 +66,9 @@ async function sso(p: OIDCProvider) {
       }
     }
     if (!cancelled) error.value = 'Sign-in timed out'
+  }
+  catch (e) {
+    error.value = e instanceof Error ? e.message : 'Could not open the sign-in tab'
   }
   finally {
     waiting.value = null
@@ -88,6 +96,7 @@ async function sso(p: OIDCProvider) {
       >
         {{ waiting === p.slug ? 'Finish signing in in the new tab…' : `Continue with ${p.display_name}` }}
       </Button>
+      <ContainerPicker v-if="containers.length" v-model="settings.container" :containers="containers" :disabled="!!waiting" />
       <div class="flex items-center gap-3" aria-hidden="true">
         <span class="h-px flex-1 bg-border" />
         <span class="eyebrow text-muted-foreground">or</span>

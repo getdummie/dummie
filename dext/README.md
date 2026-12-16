@@ -3,7 +3,7 @@
 A Chrome side panel (a sidebar in Firefox) that talks to the coding agent on one of your dummie VMs, with your browser as its context.
 
 1. First run asks for the dummie URL (the console's address).
-2. Sign in with a password, or with SSO, which finishes in a new tab.
+2. Sign in with a password, or with SSO, which finishes in a new tab. In Firefox you can pick the container that tab opens in.
 3. Pick a VM, a harness (pi, claude, codex, opencode, gemini), a model and an effort, then chat.
 
 Every message carries the active tab's url, title and selection. The agent can also call browser tools when it needs more. dinit registers these with every harness as the `dummie_browser` MCP server:

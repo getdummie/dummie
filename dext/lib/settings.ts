@@ -10,6 +10,8 @@ export interface Settings {
   // Per VM, the working directory new sessions start in.
   cwds: Record<string, string>
   autoApprove: boolean
+  // Firefox container SSO opens in; empty for none.
+  container: string
 }
 
 export const settings = reactive<Settings>({
@@ -20,6 +22,7 @@ export const settings = reactive<Settings>({
   efforts: {},
   cwds: {},
   autoApprove: false,
+  container: '',
 })
 
 export async function loadSettings() {
