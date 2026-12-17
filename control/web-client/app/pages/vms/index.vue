@@ -741,7 +741,7 @@ function isRunning(v: VM) {
 }
 
 function switchable(v: VM) {
-  return !!v.vm_id && (v.status === 'running' || v.status === 'stopped')
+  return !!v.vm_id && !!v.client_id && (v.status === 'running' || v.status === 'stopped')
 }
 
 async function toggleRunning(v: VM, run: boolean) {

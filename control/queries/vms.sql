@@ -240,7 +240,7 @@ WHERE id = sqlc.arg(id)
   AND disk_backend = 'fsx'
   AND NOT disk_moving
   AND host_moving_to IS NULL
-  AND client_id <> sqlc.arg(host_moving_to)
+  AND client_id IS DISTINCT FROM sqlc.arg(host_moving_to)
 RETURNING *;
 
 -- name: SwitchVMHost :execrows
@@ -255,8 +255,23 @@ SET client_id       = sqlc.arg(to_client),
     reported_at     = now(),
     updated_at      = now()
 WHERE id = sqlc.arg(id)
-  AND client_id = sqlc.arg(from_client)
+  AND client_id IS NOT DISTINCT FROM sqlc.narg(from_client)::uuid
   AND vm_id = sqlc.arg(from_vm_id);
+
+-- name: ParkVM :execrows
+-- Takes an fsx vm off its host without giving it another one.
+UPDATE vms
+SET client_id       = NULL,
+    ip              = '',
+    status          = 'stopped',
+    local_disk_kept = false,
+    last_error      = '',
+    updated_at      = now()
+WHERE id = $1
+  AND client_id = $2
+  AND disk_backend = 'fsx'
+  AND NOT disk_moving
+  AND host_moving_to IS NULL;
 
 -- name: FailVMHostMove :exec
 UPDATE vms

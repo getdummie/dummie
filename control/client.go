@@ -540,7 +540,7 @@ func (h *ClientHandler) settleCreate(ctx context.Context, client db.Client, clie
 }
 
 func (h *ClientHandler) handleInventory(ctx context.Context, client db.Client, clientID string, env proto.Envelope) {
-	if client.Role == clientRoleEdge || client.Deleting {
+	if client.Role == clientRoleEdge {
 		return
 	}
 	var inv proto.Inventory
@@ -552,6 +552,16 @@ func (h *ClientHandler) handleInventory(ctx context.Context, client db.Client, c
 	evictions, err := h.q.ListVMHostEvictions(ctx, client.MachineID)
 	if err != nil {
 		log.Printf("client %s: could not read the vms moved off it: %v", clientID, err)
+		return
+	}
+	// Read after the evictions, as client dates from when the host connected: a
+	// drain's evictions would otherwise make its vms look gone.
+	current, err := h.q.GetClientByID(ctx, client.ID)
+	if err != nil {
+		log.Printf("client %s: could not check whether it is being deleted: %v", clientID, err)
+		return
+	}
+	if current.Deleting {
 		return
 	}
 	stale := make(map[string]bool, len(evictions))

@@ -3,9 +3,11 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log"
 	"math"
 	"net/http"
+	"strings"
 	"sync"
 	"time"
 
@@ -22,6 +24,9 @@ const (
 	subjectClient   = "client"
 
 	clientDrainRetry   = time.Minute
+	clientDrainPoll    = 3 * time.Second
+	clientDrainWait    = 10 * time.Second
+	clientDrainGrace   = 2 * time.Minute
 	clientDrainTimeout = vmEvictWait + 30*time.Second
 )
 
@@ -40,6 +45,10 @@ type clientDeletePlan struct {
 	Forgotten []deletePlanVM `json:"forgotten"`
 	Moved     []deletePlanVM `json:"moved"`
 	Blocked   []deletePlanVM `json:"blocked"`
+
+	// HasTarget is false when no other host is connected, so the moved vms are
+	// kept without a host instead.
+	HasTarget bool `json:"has_target"`
 
 	// unhook is every fsx copy the host holds, which it is told to shut down.
 	unhook []db.Vm
@@ -85,7 +94,7 @@ func (p clientDeletePlan) needsDrain() bool {
 }
 
 // @Summary     Preview deleting a host
-// @Description Lists what deleting the host does to its VMs: local-disk VMs are deleted for good, FSx VMs move to other hosts, and any FSx VM that cannot move yet blocks the delete.
+// @Description Lists what deleting the host does to its VMs: local-disk VMs are deleted for good, FSx VMs move to other hosts, or are kept without a host when has_target is false, and any FSx VM that cannot move yet blocks the delete.
 // @Tags        admin
 // @Produce     json
 // @Security    BearerAuth
@@ -101,7 +110,33 @@ func (h *AdminHandler) ClientDeletePlan(c *echo.Context) error {
 	if err != nil {
 		return echo.NewHTTPError(http.StatusInternalServerError, "could not read the host's vms")
 	}
+	targets, _, err := drainTargets(c.Request().Context(), h.q, h.hub, pgID)
+	if err != nil {
+		return echo.NewHTTPError(http.StatusInternalServerError, "could not list the other hosts")
+	}
+	plan.HasTarget = len(targets) > 0
 	return c.JSON(http.StatusOK, plan)
+}
+
+// drainTargets lists the connected hosts that client's vms can move to, and how
+// many other hosts are enrolled but not connected.
+func drainTargets(ctx context.Context, q *db.Queries, hub *Hub, client pgtype.UUID) ([]db.ListAvailableHostsRow, int, error) {
+	hosts, err := q.ListAvailableHosts(ctx)
+	if err != nil {
+		return nil, 0, err
+	}
+	offline := 0
+	targets := make([]db.ListAvailableHostsRow, 0, len(hosts))
+	for _, h := range hosts {
+		switch {
+		case h.ID == client:
+		case hub.Connected(uuid.UUID(h.ID.Bytes).String()):
+			targets = append(targets, h)
+		default:
+			offline++
+		}
+	}
+	return targets, offline, nil
 }
 
 // drainClient revokes a host and deletes the vms that cannot move now, leaving
@@ -137,8 +172,7 @@ func (h *AdminHandler) drainClient(ctx context.Context, client db.Client, plan c
 // handleClientDrain first has a still connected host shut down every fsx copy it
 // holds and unmount the volumes, so none stays locked, then disconnects it. It
 // hands each fsx vm to the least loaded connected host, and deletes the host
-// once none are left. With no host to move to it keeps waiting; the disks are
-// safe on FSx meanwhile.
+// once none are left. With no host to move to, the vms are kept without one.
 func handleClientDrain(ctx context.Context, r *taskRunner, t db.ScheduledTask) taskOutcome {
 	client, err := r.q.GetClientByID(ctx, t.SubjectID)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -158,29 +192,43 @@ func handleClientDrain(ctx context.Context, r *taskRunner, t db.ScheduledTask) t
 	if err != nil {
 		return taskRetry(clientDrainRetry, "could not list the host's vms: %v", err)
 	}
-	hosts, err := r.q.ListAvailableHosts(ctx)
+	targets, offline, err := drainTargets(ctx, r.q, r.hub, client.ID)
 	if err != nil {
 		return taskRetry(clientDrainRetry, "could not list hosts: %v", err)
 	}
-	targets := hosts[:0]
-	for _, h := range hosts {
-		if h.ID != client.ID && r.hub.Connected(uuid.UUID(h.ID.Bytes).String()) {
-			targets = append(targets, h)
-		}
-	}
+	// Another host that is only briefly offline gets a chance to come back.
+	park := len(targets) == 0 && (offline == 0 || time.Since(t.CreatedAt.Time) > clientDrainGrace)
 
-	left, next := 0, 0
+	left, next, parked := 0, 0, 0
+	stuck := ""
 	for _, vm := range vms {
 		if vm.DiskBackend != diskBackendFSx {
 			continue
 		}
 		left++
-		if vm.HostMovingTo.Valid || len(targets) == 0 {
+		if vm.HostMovingTo.Valid || (len(targets) == 0 && !park) {
 			continue
 		}
 		if msg := hostMoveBlocker(vm, true); msg != "" {
 			log.Printf("drain %s: cannot move %s yet: %s", client.Hostname, vm.Name, msg)
+			stuck = fmt.Sprintf("; %s: %s", vm.Name, msg)
 			continue
+		}
+		if park {
+			n, err := r.q.ParkVM(ctx, db.ParkVMParams{ID: vm.ID, ClientID: client.ID})
+			if err != nil {
+				log.Printf("drain %s: could not take %s off it: %v", client.Hostname, vm.Name, err)
+			} else if n > 0 {
+				left--
+				parked++
+			}
+			continue
+		}
+		if strings.HasPrefix(vm.LastError, hostMoveFailedPrefix) {
+			stuck = fmt.Sprintf("; %s: %s", vm.Name, vm.LastError)
+			if time.Since(vm.UpdatedAt.Time) < clientDrainRetry {
+				continue
+			}
 		}
 		to := targets[next%len(targets)]
 		next++
@@ -190,12 +238,15 @@ func handleClientDrain(ctx context.Context, r *taskRunner, t db.ScheduledTask) t
 	}
 	if left > 0 {
 		if len(targets) == 0 {
-			return taskRetry(clientDrainRetry, "%d fsx vm(s) wait for another host to connect", left)
+			return taskRetry(clientDrainWait, "%d fsx vm(s) are still on %s, and no other host is connected%s", left, client.Hostname, stuck)
 		}
-		return taskRetry(clientDrainRetry, "%d fsx vm(s) are moving off %s", left, client.Hostname)
+		return taskRetry(clientDrainPoll, "%d fsx vm(s) are moving off %s%s", left, client.Hostname, stuck)
 	}
 	if err := r.q.DeleteClient(ctx, client.ID); err != nil {
 		return taskRetry(clientDrainRetry, "could not delete the host: %v", err)
+	}
+	if parked > 0 {
+		return taskDone("deleted %s; %d fsx vm(s) have no host until one is picked for them", client.Hostname, parked)
 	}
 	return taskDone("deleted %s once its fsx vms had moved off", client.Hostname)
 }

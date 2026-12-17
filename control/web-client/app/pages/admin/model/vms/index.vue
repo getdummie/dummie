@@ -80,7 +80,7 @@ function isSettling(v: VMRow) {
 function displayStatus(v: VMRow) {
   const pending = settling.value[v.id]
   if (pending) return pending.verb
-  if (!hostReported.has(v.status)) return v.status
+  if (!v.client_id || !hostReported.has(v.status)) return v.status
   const at = v.reported_at ? new Date(v.reported_at).getTime() : Number.NaN
   if (Number.isNaN(at) || now.value - at > staleAfterMs) return 'stale'
   return v.status
@@ -164,6 +164,7 @@ function fmtMemory(mib: number) {
 }
 
 function clientLabel(id: string) {
+  if (!id) return 'no host'
   return hostnames.value[id] || `${id.slice(0, 8)}…`
 }
 
@@ -794,7 +795,7 @@ function closeDialogs() {
           <div class="flex items-center justify-end gap-1">
             <Switch
               :model-value="switchOn(v)"
-              :disabled="!hasGuest(v) || !!isSettling(v) || working"
+              :disabled="!hasGuest(v) || !v.client_id || !!isSettling(v) || working"
               :aria-label="`${switchOn(v) ? 'Stop' : 'Start'} VM ${v.name || v.vm_id || v.id}`"
               class="mr-1"
               @update:model-value="(on: boolean) => togglePower(v, on)"

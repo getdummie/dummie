@@ -1,6 +1,6 @@
 <script setup lang="ts">
 type PlanVM = { id: string, name: string, reason?: string }
-type Plan = { deleted: PlanVM[], forgotten: PlanVM[], moved: PlanVM[], blocked: PlanVM[] }
+type Plan = { deleted: PlanVM[], forgotten: PlanVM[], moved: PlanVM[], blocked: PlanVM[], has_target: boolean }
 
 const props = defineProps<{ clientId: string }>()
 const blocked = defineModel<boolean>('blocked', { default: true })
@@ -65,12 +65,17 @@ watch(() => props.clientId, load, { immediate: true })
       </section>
       <section v-if="plan.moved.length" class="space-y-1">
         <p class="font-medium">
-          Moved to other hosts: {{ plan.moved.length }} VM{{ plan.moved.length === 1 ? '' : 's' }} on FSx
+          {{ plan.has_target ? 'Moved to other hosts' : 'Kept without a host' }}: {{ plan.moved.length }} VM{{ plan.moved.length === 1 ? '' : 's' }} on FSx
         </p>
         <p class="text-xs text-muted-foreground">
-          If this host is connected, it shuts each one down and lets go of its disk first. Each then goes
-          to the least loaded connected host, and those that were running start again there. With no other
-          host connected they wait, and this host stays listed as deleting until they have moved.
+          If this host is connected, it shuts each one down and lets go of its disk first.
+          <template v-if="plan.has_target">
+            Each then goes to the least loaded connected host, and those that were running start again there.
+          </template>
+          <template v-else>
+            No other host is connected, so they stay stopped, with their disks safe on FSx, until you
+            move each one to a host.
+          </template>
         </p>
         <ul class="max-h-32 overflow-y-auto font-mono text-xs text-muted-foreground">
           <li v-for="v in plan.moved" :key="v.id" class="truncate">{{ v.name || v.id }}</li>

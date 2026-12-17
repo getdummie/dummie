@@ -15,6 +15,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/labstack/echo/v5"
 
 	"control/internal/db"
@@ -23,6 +24,8 @@ import (
 
 const (
 	taskVMHostMove = "vm.host_move"
+
+	hostMoveFailedPrefix = "could not change host: "
 
 	vmHostMoveAttempts = 5
 	vmHostMoveRetry    = 30 * time.Second
@@ -34,7 +37,7 @@ const (
 
 // vmHostMovePayload pins both ends of the move, so a retry after the row has
 // switched still knows which host to clean up and asks the new one for the
-// same local id rather than making a second vm.
+// same local id rather than making a second vm. From is empty for a parked vm.
 type vmHostMovePayload struct {
 	From     string `json:"from"`
 	FromVMID string `json:"from_vm_id"`
@@ -79,6 +82,16 @@ func startHostMove(ctx context.Context, q *db.Queries, hub *Hub, vm db.Vm, targe
 	}
 	if !hub.Connected(uuid.UUID(to.Bytes).String()) {
 		return vm, echo.NewHTTPError(http.StatusConflict, "that host is not connected")
+	}
+	// Booting it next to a stale copy would have both fight over the disk lock.
+	stale, err := q.ListVMHostEvictions(ctx, client.MachineID)
+	if err != nil {
+		return vm, echo.NewHTTPError(http.StatusInternalServerError, "could not check that host for an old copy of this vm")
+	}
+	for _, e := range stale {
+		if e.Vm == vm.ID {
+			return vm, echo.NewHTTPError(http.StatusConflict, "that host is still removing its old copy of this vm; try again in a minute")
+		}
 	}
 	row, err := beginHostMove(ctx, q, vm, to, client.Hostname, offline, false, by)
 	if errors.Is(err, errHostMoveRaced) {
@@ -128,9 +141,14 @@ func beginHostMove(ctx context.Context, q *db.Queries, vm db.Vm, to pgtype.UUID,
 		return vm, errors.New("could not start the move")
 	}
 	payload := vmHostMovePayload{
-		From: uuid.UUID(vm.ClientID.Bytes).String(), FromVMID: vm.VMID,
-		To: uuid.UUID(to.Bytes).String(), ToVMID: newID,
-		Offline: offline, Start: start,
+		FromVMID: vm.VMID,
+		To:       uuid.UUID(to.Bytes).String(),
+		ToVMID:   newID,
+		Offline:  offline,
+		Start:    start,
+	}
+	if vm.ClientID.Valid {
+		payload.From = uuid.UUID(vm.ClientID.Bytes).String()
 	}
 	if _, err := scheduleTask(ctx, q, scheduleTaskParams{
 		Kind:        taskVMHostMove,
@@ -174,7 +192,7 @@ func handleVMHostMove(ctx context.Context, r *taskRunner, t db.ScheduledTask) ta
 		failCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
 		defer cancel()
 		if err := r.q.FailVMHostMove(failCtx, db.FailVMHostMoveParams{
-			ID: vm.ID, LastError: "could not change host: " + msg,
+			ID: vm.ID, LastError: hostMoveFailedPrefix + msg,
 		}); err != nil {
 			log.Printf("could not record the failed host move of %s: %v", vm.Name, err)
 		}
@@ -191,7 +209,11 @@ func handleVMHostMove(ctx context.Context, r *taskRunner, t db.ScheduledTask) ta
 	if err := json.Unmarshal(t.Payload, &p); err != nil {
 		return failWith("the task carried no usable payload")
 	}
-	from, err1 := parseUUID(p.From)
+	var from pgtype.UUID
+	var err1 error
+	if p.From != "" {
+		from, err1 = parseUUID(p.From)
+	}
 	to, err2 := parseUUID(p.To)
 	if err1 != nil || err2 != nil || vm.HostMovingTo != to {
 		return failWith("the task does not match the move recorded on the vm")
@@ -357,7 +379,7 @@ func (r *taskRunner) switchHost(ctx context.Context, vm db.Vm, disk db.FsxDisk, 
 				return err
 			}
 		}
-		if p.Offline {
+		if p.Offline && from.Valid {
 			old, err := q.GetClientByID(ctx, from)
 			if err != nil {
 				return err
@@ -372,11 +394,15 @@ func (r *taskRunner) switchHost(ctx context.Context, vm db.Vm, disk db.FsxDisk, 
 	if err != nil {
 		return retryOrFail("could not record the new host: %v", err)
 	}
-	for _, id := range []pgtype.UUID{from, to} {
-		r.pushHostConfigs(ctx, id)
+	if from.Valid {
+		r.pushHostConfigs(ctx, from)
 	}
+	r.pushHostConfigs(ctx, to)
 	if p.Start {
 		r.startMovedVM(ctx, vm, p)
+	}
+	if !from.Valid {
+		return taskDone("put %s on %s as %s", vm.Name, p.To, p.ToVMID)
 	}
 	return taskDone("moved %s from %s to %s as %s", vm.Name, p.From, p.To, p.ToVMID)
 }
@@ -395,6 +421,29 @@ func (r *taskRunner) startMovedVM(ctx context.Context, vm db.Vm, p vmHostMovePay
 		log.Printf("could not start %s on its new host: %v", vm.Name, err)
 		_ = r.q.SetVMLastError(ctx, db.SetVMLastErrorParams{ID: vm.ID, LastError: "moved, but could not be started on its new host"})
 	}
+}
+
+// actOnParkedVM runs an action on a vm that has no host. Only a destroy makes
+// sense there, and it only has to release the volume for the fsx sweep.
+func actOnParkedVM(ctx context.Context, pool *pgxpool.Pool, q *db.Queries, vm db.Vm, kind proto.JobKind) (db.Vm, error) {
+	if kind != proto.KindVMDestroy {
+		return vm, echo.NewHTTPError(http.StatusConflict, "this vm has no host; move it to one first")
+	}
+	if err := destroyParkedVM(ctx, pool, q, vm.ID); err != nil {
+		return vm, echo.NewHTTPError(http.StatusInternalServerError, "could not destroy vm")
+	}
+	cancelTasksForSubject(ctx, q, subjectVM, vm.ID, "the vm was destroyed before its ttl ran out")
+	vm.Status = "gone"
+	return vm, nil
+}
+
+func destroyParkedVM(ctx context.Context, pool *pgxpool.Pool, q *db.Queries, id pgtype.UUID) error {
+	return inTx(ctx, pool, q, func(q *db.Queries) error {
+		if err := q.ReleaseFSxDiskForVM(ctx, id); err != nil {
+			return err
+		}
+		return q.SetVMStatus(ctx, db.SetVMStatusParams{ID: id, Status: "gone"})
+	})
 }
 
 // askRecord returns a nil record, with no error, for a vm the host does not have.

@@ -672,8 +672,8 @@ async function confirmDelete() {
       <Alert v-if="client.status === 'deleting'" variant="destructive" class="mt-4">
         <AlertTitle>This client is being deleted</AlertTitle>
         <AlertDescription>
-          Its VMs on FSx are moving to other hosts, or waiting for one to connect. The record goes
-          once the last of them has moved.
+          Its VMs on FSx are shutting down and moving to other hosts. If no other host is connected,
+          they are kept without one until you choose it. The record goes once they are all off.
         </AlertDescription>
       </Alert>
 
@@ -1201,8 +1201,8 @@ async function confirmDelete() {
           <DialogDescription>
             Removes the record for
             <span class="font-mono text-foreground">{{ client?.hostname || client?.machine_id }}</span>
-            and closes its socket. Nothing is asked of the machine itself, so an client still
-            installed there re-enrolls if it has a valid key, once its VMs have moved off.
+            and closes its socket. A client still installed there can enroll again with a valid key
+            once this record is gone.
           </DialogDescription>
         </DialogHeader>
         <ClientDeletePlan v-if="deleteOpen" v-model:blocked="deleteBlocked" :client-id="id" />

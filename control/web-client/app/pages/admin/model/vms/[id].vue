@@ -125,7 +125,7 @@ const displayStatus = computed(() => {
   const v = vm.value
   if (!v) return ''
   if (settling.value) return settling.value.verb
-  if (!hostReported.has(v.status)) return v.status
+  if (!v.client_id || !hostReported.has(v.status)) return v.status
   const at = v.reported_at ? new Date(v.reported_at).getTime() : Number.NaN
   if (Number.isNaN(at) || now.value - at > staleAfterMs) return 'stale'
   return v.status
@@ -264,7 +264,7 @@ const dropOpen = ref(false)
 const hasGuest = computed(() => !!vm.value?.vm_id && vm.value.status !== 'gone')
 const switchable = computed(() => {
   const v = vm.value
-  return !!v?.vm_id && !v.disk_moving && !v.host_moving && (v.status === 'running' || v.status === 'stopped')
+  return !!v?.vm_id && !!v.client_id && !v.disk_moving && !v.host_moving && (v.status === 'running' || v.status === 'stopped')
 })
 const movable = computed(() => {
   const v = vm.value
@@ -409,7 +409,7 @@ async function confirmForget() {
               :disabled="!switchable || !!settling || working"
               :aria-label="switchable
                 ? `${isRunning ? 'Stop' : 'Start'} this VM`
-                : `Cannot start or stop this VM: it is ${vm.status}`"
+                : `Cannot start or stop this VM: it ${vm.client_id ? `is ${vm.status}` : 'has no host'}`"
               @update:model-value="togglePower"
             />
           </div>
@@ -433,7 +433,7 @@ async function confirmForget() {
             @click="actionError = null; hostTarget = ''; loadHost(vm.client_id); hostOpen = true"
           >
             <ArrowRightLeft class="size-4" aria-hidden="true" />
-            Change host
+            {{ vm.client_id ? 'Change host' : 'Choose host' }}
           </Button>
           <Button
             v-if="vm.local_disk_kept"
@@ -489,7 +489,9 @@ async function confirmForget() {
           <div>
             <dt class="eyebrow text-muted-foreground">Host</dt>
             <dd class="mt-1 text-sm">
+              <span v-if="!vm.client_id" class="text-muted-foreground">none</span>
               <NuxtLink
+                v-else
                 :to="`/admin/model/clients/${vm.client_id}`"
                 class="font-mono break-all text-primary-text underline decoration-primary-text/40 underline-offset-4 transition-colors hover:decoration-primary-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
@@ -698,12 +700,14 @@ async function confirmForget() {
     <Dialog v-model:open="hostOpen">
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Change host</DialogTitle>
+          <DialogTitle>{{ vm?.client_id ? 'Change host' : 'Choose host' }}</DialogTitle>
           <DialogDescription>
             Hands <span class="font-mono text-foreground">{{ vm?.name || vm?.vm_id }}</span> over to
-            another host. Its disk stays on FSx. It gets a new address there, and its URL follows the
-            new host's domain. Any local disk left on the current host is deleted.
-            <template v-if="vm && !vm.host_online">
+            {{ vm?.client_id ? 'another' : 'a' }} host. Its disk stays on FSx. It gets a new address
+            there, and its URL follows the new host's domain.
+            <template v-if="vm?.client_id">Any local disk left on the current host is deleted.</template>
+            <template v-else>It stays stopped until you start it.</template>
+            <template v-if="vm?.client_id && !vm.host_online">
               The current host is offline, so it is cut off from the disk instead, and deletes its copy
               when it reconnects. If the VM was running there, it boots on the new host as after a
               power cut, and unsaved work is lost.

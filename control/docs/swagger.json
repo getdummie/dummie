@@ -138,6 +138,10 @@
                         "type": "array",
                         "uniqueItems": false
                     },
+                    "has_target": {
+                        "description": "HasTarget is false when no other host is connected, so the moved vms are\nkept without a host instead.",
+                        "type": "boolean"
+                    },
                     "moved": {
                         "items": {
                             "$ref": "#/components/schemas/main.deletePlanVM"
@@ -1545,7 +1549,7 @@
         },
         "/admin/clients/{id}/delete-plan": {
             "get": {
-                "description": "Lists what deleting the host does to its VMs: local-disk VMs are deleted for good, FSx VMs move to other hosts, and any FSx VM that cannot move yet blocks the delete.",
+                "description": "Lists what deleting the host does to its VMs: local-disk VMs are deleted for good, FSx VMs move to other hosts, or are kept without a host when has_target is false, and any FSx VM that cannot move yet blocks the delete.",
                 "parameters": [
                     {
                         "description": "client id",

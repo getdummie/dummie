@@ -219,7 +219,7 @@ const listClientsForDestinationGroup = `-- name: ListClientsForDestinationGroup 
 SELECT DISTINCT v.client_id
 FROM vm_destination_groups a
 JOIN vms v ON v.id = a.vm_id
-WHERE a.group_id = $1 AND v.status <> 'gone'
+WHERE a.group_id = $1 AND v.status <> 'gone' AND v.client_id IS NOT NULL
 `
 
 func (q *Queries) ListClientsForDestinationGroup(ctx context.Context, groupID pgtype.UUID) ([]pgtype.UUID, error) {

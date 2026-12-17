@@ -78,7 +78,6 @@ type vmDTO struct {
 func toVMDTO(v db.Vm) vmDTO {
 	d := vmDTO{
 		ID:            uuid.UUID(v.ID.Bytes).String(),
-		ClientID:      uuid.UUID(v.ClientID.Bytes).String(),
 		VMID:          v.VMID,
 		Name:          v.Name,
 		Status:        v.Status,
@@ -97,6 +96,9 @@ func toVMDTO(v db.Vm) vmDTO {
 		Spec:          json.RawMessage(v.Spec),
 		LastError:     v.LastError,
 		CreatedAt:     v.CreatedAt.Time.Format(time.RFC3339),
+	}
+	if v.ClientID.Valid {
+		d.ClientID = uuid.UUID(v.ClientID.Bytes).String()
 	}
 	if len(d.Spec) == 0 {
 		d.Spec = json.RawMessage("{}")
@@ -423,6 +425,13 @@ func (h *AdminHandler) actOnVM(c *echo.Context, kind proto.JobKind) error {
 		return echo.NewHTTPError(http.StatusConflict, "this vm is already running")
 	case kind == proto.KindVMStop && row.Status == "stopped":
 		return echo.NewHTTPError(http.StatusConflict, "this vm is already stopped")
+	}
+
+	if !row.ClientID.Valid {
+		if row, err = actOnParkedVM(ctx, h.pool, h.q, row, kind); err != nil {
+			return err
+		}
+		return c.JSON(http.StatusAccepted, toVMDTO(row))
 	}
 
 	clientID := uuid.UUID(row.ClientID.Bytes).String()

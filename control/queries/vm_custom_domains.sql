@@ -104,7 +104,7 @@ SELECT cd.*,
        COALESCE(d.acme_directory, '')::text AS acme_directory
 FROM vm_custom_domains cd
 JOIN vms v ON v.id = cd.vm_id
-JOIN clients c ON c.id = v.client_id
+LEFT JOIN clients c ON c.id = v.client_id
 LEFT JOIN domains d ON d.id = c.domain_id
 WHERE cd.id = $1;
 

@@ -65,7 +65,7 @@ WHERE id = $2
   AND disk_backend = 'fsx'
   AND NOT disk_moving
   AND host_moving_to IS NULL
-  AND client_id <> $1
+  AND client_id IS DISTINCT FROM $1
 RETURNING id, client_id, vm_id, name, status, boot, cpus, memory_mib, ip, spec, last_error, created_at, updated_at, started_at, reported_at, created_by, disk_mib, default_port, public_ports, rdp_nonce, default_user, kernel_id, osimage_id, disk_backend, disk_moving, local_disk_kept, host_moving_to, boot_record
 `
 
@@ -951,6 +951,35 @@ func (q *Queries) MarkVMRunning(ctx context.Context, arg MarkVMRunningParams) er
 	return err
 }
 
+const parkVM = `-- name: ParkVM :execrows
+UPDATE vms
+SET client_id       = NULL,
+    ip              = '',
+    status          = 'stopped',
+    local_disk_kept = false,
+    last_error      = '',
+    updated_at      = now()
+WHERE id = $1
+  AND client_id = $2
+  AND disk_backend = 'fsx'
+  AND NOT disk_moving
+  AND host_moving_to IS NULL
+`
+
+type ParkVMParams struct {
+	ID       pgtype.UUID
+	ClientID pgtype.UUID
+}
+
+// Takes an fsx vm off its host without giving it another one.
+func (q *Queries) ParkVM(ctx context.Context, arg ParkVMParams) (int64, error) {
+	result, err := q.db.Exec(ctx, parkVM, arg.ID, arg.ClientID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const rotateVMRDPNonceForOwner = `-- name: RotateVMRDPNonceForOwner :one
 UPDATE vms
 SET rdp_nonce  = gen_random_uuid()::text,
@@ -1109,7 +1138,7 @@ SET client_id       = $1,
     reported_at     = now(),
     updated_at      = now()
 WHERE id = $4
-  AND client_id = $5
+  AND client_id IS NOT DISTINCT FROM $5::uuid
   AND vm_id = $6
 `
 

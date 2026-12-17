@@ -155,7 +155,7 @@ const isRunning = computed(() => {
 })
 const switchable = computed(() => {
   const v = vm.value
-  return !!v?.vm_id && !v.disk_moving && !v.host_moving && (v.status === 'running' || v.status === 'stopped')
+  return !!v?.vm_id && !!v.client_id && !v.disk_moving && !v.host_moving && (v.status === 'running' || v.status === 'stopped')
 })
 
 const purging = ref<{ until: number } | null>(null)
@@ -576,7 +576,7 @@ const hostMovable = computed(() => {
 const hostLabel = computed(() => {
   const v = vm.value
   if (!v) return ''
-  if (sizeForm.client_id === v.client_id) return v.host || v.client_id
+  if (sizeForm.client_id === v.client_id) return v.host || v.client_id || 'choose a host'
   return hosts.value.find(h => h.id === sizeForm.client_id)?.hostname || sizeForm.client_id
 })
 
@@ -889,7 +889,7 @@ async function removeDomain(d: CustomDomain) {
             <p class="flex items-center gap-1.5 font-mono text-xs text-muted-foreground">
               {{ vm.cpus }} vCPU · {{ fmtMiB(vm.memory_mib) }} ·
               {{ vm.disk_mib ? `${fmtMiB(vm.disk_mib)} disk` : 'disk not recorded' }}{{ vm.disk_backend === 'fsx' ? ' on FSx' : '' }} ·
-              <span class="max-w-48 truncate" :title="vm.host || vm.client_id">host {{ vm.host || vm.client_id }}</span>
+              <span class="max-w-48 truncate" :title="vm.host || vm.client_id">{{ vm.client_id ? `host ${vm.host || vm.client_id}` : 'no host' }}</span>
               <Dialog v-model:open="sizeOpen">
                 <Button
                   variant="ghost"
@@ -907,7 +907,10 @@ async function removeDomain(d: CustomDomain) {
                     <DialogDescription>
                       What <span class="font-mono text-foreground">{{ vm.name }}</span> gets the next
                       time it boots.
-                      <template v-if="hostOffline">
+                      <template v-if="!vm.client_id">
+                        Its host was removed, so choose a new one before changing anything else.
+                      </template>
+                      <template v-else-if="hostOffline">
                         Its host is offline, so it can only be moved to another host.
                       </template>
                       <template v-else-if="isRunning">
@@ -927,7 +930,7 @@ async function removeDomain(d: CustomDomain) {
                         </SelectTrigger>
                         <SelectContent>
                           <SelectItem
-                            v-if="!hosts.some(h => h.id === vm!.client_id)"
+                            v-if="vm.client_id && !hosts.some(h => h.id === vm!.client_id)"
                             :value="vm.client_id"
                             class="font-mono text-xs"
                           >
@@ -942,7 +945,7 @@ async function removeDomain(d: CustomDomain) {
                       <p id="size-host-hint" class="text-xs text-muted-foreground">
                         <template v-if="hostsError">{{ hostsError }}</template>
                         <template v-else-if="hostMovable && sizeForm.client_id !== vm.client_id">
-                          <template v-if="hostOffline">
+                          <template v-if="vm.client_id && hostOffline">
                             The current host is cut off from the disk. If the VM was running there, it
                             boots on the new host as after a power cut, and unsaved work is lost.
                           </template>

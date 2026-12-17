@@ -339,7 +339,7 @@ async function confirmDelete() {
             Permanently remove
             <span class="font-mono text-foreground">{{ toDelete?.hostname || toDelete?.machine_id }}</span>
             from the registry and drop its connection. The machine can enroll again with a valid key
-            once its VMs have moved off.
+            once it is gone from this list.
           </DialogDescription>
         </DialogHeader>
         <ClientDeletePlan v-if="toDelete" v-model:blocked="deleteBlocked" :client-id="toDelete.id" />

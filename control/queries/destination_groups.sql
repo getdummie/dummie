@@ -41,7 +41,7 @@ DELETE FROM destination_group_entries WHERE group_id = $1;
 SELECT DISTINCT v.client_id
 FROM vm_destination_groups a
 JOIN vms v ON v.id = a.vm_id
-WHERE a.group_id = $1 AND v.status <> 'gone';
+WHERE a.group_id = $1 AND v.status <> 'gone' AND v.client_id IS NOT NULL;
 
 -- name: AttachDestinationGroupToVM :one
 INSERT INTO vm_destination_groups (vm_id, group_id)

@@ -937,6 +937,13 @@ func (h *UserHandler) actOnVM(c *echo.Context, kind proto.JobKind) error {
 		return echo.NewHTTPError(http.StatusConflict, "this vm is already stopped")
 	}
 
+	if !row.ClientID.Valid {
+		if row, err = actOnParkedVM(ctx, h.pool, h.q, row, kind); err != nil {
+			return err
+		}
+		return c.JSON(http.StatusAccepted, toVMDTO(row))
+	}
+
 	clientID := uuid.UUID(row.ClientID.Bytes).String()
 	if !h.hub.Connected(clientID) {
 		return echo.NewHTTPError(http.StatusConflict, "the host running this vm is not connected")
@@ -1000,7 +1007,7 @@ func (h *UserHandler) DeleteVM(c *echo.Context) error {
 		}
 	}
 
-	if row.VMID == "" || row.Status == "failed" || row.Status == "gone" {
+	if row.VMID == "" || !row.ClientID.Valid || row.Status == "failed" || row.Status == "gone" {
 		if err := inTx(ctx, h.pool, h.q, func(q *db.Queries) error {
 			if err := q.ReleaseFSxDiskForVM(ctx, row.ID); err != nil {
 				return err

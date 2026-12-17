@@ -93,6 +93,16 @@ func handleVMExpire(ctx context.Context, r *taskRunner, t db.ScheduledTask) task
 		return taskRetry(taskExpireRetry, "the host has not reported an id for this vm yet")
 	}
 
+	if !vm.ClientID.Valid {
+		if vm.HostMovingTo.Valid {
+			return taskRetry(taskExpireRetry, "%s is being given a host, so the destroy is waiting", vm.Name)
+		}
+		if err := destroyParkedVM(ctx, r.pool, r.q, vm.ID); err != nil {
+			return taskRetry(taskExpireRetry, "could not destroy %s, which has no host: %v", vm.Name, err)
+		}
+		return taskDone("destroyed %s, which had no host", vm.Name)
+	}
+
 	clientID := uuid.UUID(vm.ClientID.Bytes).String()
 	if !r.hub.Connected(clientID) {
 		return taskRetry(taskExpireRetry, "the host running %s is not connected, so the destroy is waiting", vm.Name)
