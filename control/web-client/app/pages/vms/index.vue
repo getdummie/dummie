@@ -342,10 +342,10 @@ const blankForm = {
   client_id: '',
   name: '',
   cpus: '1',
-  memory_mib: '512',
+  memory_gb: '0.5',
   default_port: '8000',
   public_ports: '',
-  disk_size: '5G',
+  disk_gb: '5',
   disk_backend: 'local' as DiskBackend,
   kernel_id: '',
   osimage_id: '',
@@ -540,8 +540,8 @@ async function applyRecipe(r: Recipe) {
   fromRecipe.value = r.name
   const c = r.config
   if (c.cpus) form.cpus = String(c.cpus)
-  if (c.memory_mib) form.memory_mib = String(c.memory_mib)
-  if (c.disk_size) form.disk_size = c.disk_size
+  if (c.memory_mib) form.memory_gb = miBToGB(c.memory_mib)
+  if (c.disk_size) form.disk_gb = miBToGB(sizeStrToMiB(c.disk_size) ?? 0) || form.disk_gb
   if (c.default_port) form.default_port = String(c.default_port)
   if (c.public_ports?.length) form.public_ports = c.public_ports.join(', ')
   if (c.ttl_seconds) form.ttl_seconds = String(c.ttl_seconds)
@@ -605,10 +605,10 @@ async function openCopy(v: VM) {
   copiedFrom.value = v.name || v.vm_id || 'that VM'
 
   form.cpus = String(v.cpus || 1)
-  form.memory_mib = String(v.memory_mib || 512)
+  form.memory_gb = miBToGB(v.memory_mib || 512)
   form.default_port = String(v.default_port || 8000)
   form.public_ports = (v.public_ports ?? []).join(', ')
-  form.disk_size = specStr(v.spec, 'disk_size') || '5G'
+  form.disk_gb = miBToGB(sizeStrToMiB(specStr(v.spec, 'disk_size')) ?? 0) || blankForm.disk_gb
   form.disk_backend = v.disk_backend || 'local'
   form.init_script = specStr(v.spec, 'init_script')
 
@@ -619,23 +619,13 @@ async function openCopy(v: VM) {
   else if (hosts.value.length === 1) form.client_id = hosts.value[0]!.id
 }
 
-function sizeToMiB(s: string): number | null {
-  const v = s.trim()
-  if (!v) return 0
-  const m = /^(\d+)([KkMmGgTt]?)$/.exec(v)
-  if (!m) return null
-  const mult: Record<string, number> = { '': 1, k: 1 << 10, m: 1 << 20, g: 1 << 30, t: 2 ** 40 }
-  const bytes = Number(m[1]) * (mult[m[2]!.toLowerCase()] ?? 1)
-  return Math.ceil(bytes / (1 << 20))
-}
-
 const wouldExceed = computed(() => {
   const q = quota.value
   if (!q) return false
   const cpus = Number(form.cpus)
-  const mem = Number(form.memory_mib)
-  const disk = sizeToMiB(form.disk_size)
-  if (!Number.isFinite(cpus) || !Number.isFinite(mem) || disk === null) return false
+  const mem = gbToMiB(form.memory_gb)
+  const disk = String(form.disk_gb).trim() ? gbToMiB(form.disk_gb) : 0
+  if (!Number.isFinite(cpus) || mem === null || disk === null) return false
   return q.vcpu_used + cpus > q.vcpu_limit
     || q.memory_used_mib + mem > q.memory_limit_mib
     || q.disk_used_mib + disk > q.disk_limit_mib
@@ -663,13 +653,13 @@ function validate(): string | null {
     return 'Public ports must be whole numbers between 1 and 65535, separated by commas.'
   }
   const cpus = Number(form.cpus)
-  const memory = Number(form.memory_mib)
+  const memory = gbToMiB(form.memory_gb)
   if (!Number.isInteger(cpus) || cpus < 1) return 'vCPU must be a whole number of at least 1.'
-  if (!Number.isInteger(memory) || memory < 64) return 'Memory must be at least 64 MiB.'
+  if (memory === null || memory < 64) return 'Memory must be a number of GB, at least 0.0625 (64 MiB).'
   if (!form.kernel_id) return 'Choose a kernel.'
   if (!form.osimage_id) return 'Choose an OS image.'
-  if (form.disk_size.trim() && !/^\d+[KkMmGgTt]?$/.test(form.disk_size.trim())) {
-    return 'Disk size must be a number, optionally with a K, M, G or T suffix — e.g. 2G.'
+  if (String(form.disk_gb).trim() && !gbToMiB(form.disk_gb)) {
+    return 'Disk size must be a number of GB greater than 0 — e.g. 5.'
   }
   const ttl = Number(form.ttl_seconds)
   if (!Number.isInteger(ttl) || ttl < 0) return 'TTL must be a whole number of seconds, or 0 for no limit.'
@@ -706,10 +696,10 @@ async function create() {
         client_id: form.client_id,
         name: form.name,
         cpus: Number(form.cpus),
-        memory_mib: Number(form.memory_mib),
+        memory_mib: gbToMiB(form.memory_gb),
         default_port: Number(form.default_port),
         public_ports: parsePorts(form.public_ports),
-        disk_size: form.disk_size,
+        disk_size: gbToSizeStr(form.disk_gb),
         disk_backend: form.disk_backend,
         kernel_id: form.kernel_id,
         osimage_id: form.osimage_id,
@@ -1101,15 +1091,15 @@ async function confirmDelete() {
                   <p class="font-mono text-xs text-muted-foreground">{{ cpuRemaining }} left</p>
                 </div>
                 <div class="space-y-2">
-                  <Label for="vm-mem">Memory (MiB)</Label>
-                  <Input id="vm-mem" v-model="form.memory_mib" type="number" min="64" step="64" inputmode="numeric" />
+                  <Label for="vm-mem">Memory (GB)</Label>
+                  <Input id="vm-mem" v-model="form.memory_gb" type="number" min="0.0625" step="any" inputmode="decimal" />
                   <p class="font-mono text-xs text-muted-foreground">{{ fmtMiB(memRemaining) }} left</p>
                 </div>
               </div>
 
               <div class="space-y-2">
-                <Label for="vm-disk">Disk size</Label>
-                <Input id="vm-disk" v-model="form.disk_size" placeholder="5G" aria-describedby="vm-disk-hint" />
+                <Label for="vm-disk">Disk size (GB)</Label>
+                <Input id="vm-disk" v-model="form.disk_gb" type="number" min="0" step="any" inputmode="decimal" placeholder="5" aria-describedby="vm-disk-hint" />
                 <p id="vm-disk-hint" class="text-xs text-muted-foreground">
                   Size of this VM's disk. The guest still has to grow its own filesystem to use the space.
                 </p>

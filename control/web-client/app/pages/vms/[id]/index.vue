@@ -524,7 +524,7 @@ async function saveUser() {
 const sizeOpen = ref(false)
 const savingSize = ref(false)
 const sizeError = ref<string | null>(null)
-const sizeForm = reactive({ cpus: '1', memory_mib: '512', disk_size: '', kernel_id: '', client_id: '' })
+const sizeForm = reactive({ cpus: '1', memory_gb: '0.5', disk_gb: '', kernel_id: '', client_id: '' })
 
 interface Kernel {
   id: string
@@ -592,26 +592,11 @@ async function loadHosts() {
   }
 }
 
-function sizeToMiB(s: string): number | null {
-  const v = s.trim()
-  if (!v) return 0
-  const m = /^(\d+)([KkMmGgTt]?)$/.exec(v)
-  if (!m) return null
-  const mult: Record<string, number> = { '': 1, k: 1 << 10, m: 1 << 20, g: 1 << 30, t: 2 ** 40 }
-  const bytes = Number(m[1]) * (mult[m[2]!.toLowerCase()] ?? 1)
-  return Math.ceil(bytes / (1 << 20))
-}
-
-function miBToSize(mib: number) {
-  if (!mib) return ''
-  return mib % 1024 === 0 ? `${mib / 1024}G` : `${mib}M`
-}
-
 function openSize() {
   if (!vm.value) return
   sizeForm.cpus = String(vm.value.cpus || 1)
-  sizeForm.memory_mib = String(vm.value.memory_mib || 512)
-  sizeForm.disk_size = miBToSize(vm.value.disk_mib)
+  sizeForm.memory_gb = miBToGB(vm.value.memory_mib || 512)
+  sizeForm.disk_gb = miBToGB(vm.value.disk_mib)
   sizeForm.kernel_id = vm.value.kernel_id || ''
   sizeForm.client_id = vm.value.client_id
   sizeError.value = null
@@ -622,18 +607,18 @@ function openSize() {
 
 async function saveSize() {
   const cpus = Number(sizeForm.cpus)
-  const memory = Number(sizeForm.memory_mib)
+  const memory = gbToMiB(sizeForm.memory_gb)
   if (!Number.isInteger(cpus) || cpus < 1) {
     sizeError.value = 'vCPU must be a whole number of at least 1.'
     return
   }
-  if (!Number.isInteger(memory) || memory < 64) {
-    sizeError.value = 'Memory must be at least 64 MiB.'
+  if (memory === null || memory < 64) {
+    sizeError.value = 'Memory must be a number of GB, at least 0.0625 (64 MiB).'
     return
   }
-  const disk = sizeToMiB(sizeForm.disk_size)
+  const disk = String(sizeForm.disk_gb).trim() ? gbToMiB(sizeForm.disk_gb) : 0
   if (disk === null) {
-    sizeError.value = 'Disk size must be a number, optionally with a K, M, G or T suffix — e.g. 4G.'
+    sizeError.value = 'Disk size must be a number of GB — e.g. 5.'
     return
   }
   if (disk && vm.value && disk < vm.value.disk_mib) {
@@ -656,7 +641,7 @@ async function saveSize() {
         body: JSON.stringify({
           cpus,
           memory_mib: memory,
-          disk_size: sizeForm.disk_size.trim(),
+          disk_size: disk ? miBToSizeStr(disk) : '',
           kernel_id: sizeForm.kernel_id,
         }),
       })
@@ -967,13 +952,13 @@ async function removeDomain(d: CustomDomain) {
                         <Input id="size-cpus" v-model="sizeForm.cpus" type="number" min="1" step="1" inputmode="numeric" />
                       </div>
                       <div class="space-y-2">
-                        <Label for="size-mem">Memory (MiB)</Label>
-                        <Input id="size-mem" v-model="sizeForm.memory_mib" type="number" min="64" step="64" inputmode="numeric" />
+                        <Label for="size-mem">Memory (GB)</Label>
+                        <Input id="size-mem" v-model="sizeForm.memory_gb" type="number" min="0.0625" step="any" inputmode="decimal" />
                       </div>
                     </div>
                     <div class="space-y-2">
-                      <Label for="size-disk">Disk size</Label>
-                      <Input id="size-disk" v-model="sizeForm.disk_size" placeholder="4G" aria-describedby="size-disk-hint" />
+                      <Label for="size-disk">Disk size (GB)</Label>
+                      <Input id="size-disk" v-model="sizeForm.disk_gb" type="number" min="0" step="any" inputmode="decimal" placeholder="5" aria-describedby="size-disk-hint" />
                       <p id="size-disk-hint" class="text-xs text-muted-foreground">
                         A disk can only grow. The guest grows its own filesystem into the new space
                         when it boots.
