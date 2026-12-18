@@ -130,11 +130,7 @@ RUN set -ex \
   && bun --version
 
 COPY bun-as-npm /usr/local/bin/npm
-RUN set -e \
-  && BUN_INSTALL=/usr/local bun install -g "@earendil-works/pi-coding-agent" \
-  && chmod -R a+rX /usr/local/lib \
-  && chmod 0755 /usr/local/bin/npm \
-  && command -v pi
+RUN chmod 0755 /usr/local/bin/npm
 
 # Rootless podman behind the docker CLI and API; short names resolve to
 # docker.io like they would under dockerd.
@@ -209,9 +205,9 @@ RUN set -ex \
 ARG VM_PATH_PREFIX=/usr/local/go/bin
 RUN set -ex \
   && printf 'PATH=%s:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin\n' "$VM_PATH_PREFIX" >> /etc/environment \
-  && printf 'PATH=%s:$PATH\nexport PATH\n' "$VM_PATH_PREFIX" > /etc/profile.d/10-vm-path.sh \
+  && printf 'PATH=$HOME/.bun/bin:%s:$PATH\nexport PATH\n' "$VM_PATH_PREFIX" > /etc/profile.d/10-vm-path.sh \
   && chmod 0644 /etc/profile.d/10-vm-path.sh \
-  && printf 'PATH=%s:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin\n' "$VM_PATH_PREFIX" \
+  && printf 'PATH=${HOME}/.bun/bin:%s:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin\n' "$VM_PATH_PREFIX" \
        > /etc/environment.d/10-vm-path.conf \
   && printf 'Defaults secure_path="%s:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"\n' "$VM_PATH_PREFIX" > /etc/sudoers.d/secure_path \
   && chmod 0440 /etc/sudoers.d/secure_path \
@@ -359,3 +355,8 @@ RUN chown -R ubuntu:ubuntu /home/ubuntu
 
 USER ubuntu
 WORKDIR /home/ubuntu
+
+ENV PATH=/home/ubuntu/.bun/bin:$PATH
+RUN set -e \
+  && bun install -g "@earendil-works/pi-coding-agent" \
+  && command -v pi
