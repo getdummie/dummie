@@ -953,7 +953,7 @@ async function removeDomain(d: CustomDomain) {
                       </div>
                       <div class="space-y-2">
                         <Label for="size-mem">Memory (GB)</Label>
-                        <Input id="size-mem" v-model="sizeForm.memory_gb" type="number" min="0.0625" step="any" inputmode="decimal" />
+                        <Input id="size-mem" v-model="sizeForm.memory_gb" type="number" min="0" step="any" inputmode="decimal" />
                       </div>
                     </div>
                     <div class="space-y-2">

@@ -165,6 +165,11 @@ async function saveQuota() {
     saved.value = false
     return
   }
+  if (memory < 128 || disk < 1024) {
+    saveError.value = 'Memory must be at least 0.125 GB and disk at least 1 GB.'
+    saved.value = false
+    return
+  }
   saving.value = true
   saveError.value = null
   saved.value = false
@@ -387,12 +392,12 @@ async function saveKey() {
             </div>
             <div class="space-y-2">
               <Label for="q-mem">Memory (GB)</Label>
-              <Input id="q-mem" v-model="form.memory_limit_gb" type="number" min="0.125" step="any" inputmode="decimal" aria-describedby="q-mem-hint" />
+              <Input id="q-mem" v-model="form.memory_limit_gb" type="number" min="0" step="any" inputmode="decimal" aria-describedby="q-mem-hint" />
               <p id="q-mem-hint" class="font-mono text-xs text-muted-foreground">Default 1</p>
             </div>
             <div class="space-y-2">
               <Label for="q-disk">Disk (GB)</Label>
-              <Input id="q-disk" v-model="form.disk_limit_gb" type="number" min="1" step="any" inputmode="decimal" aria-describedby="q-disk-hint" />
+              <Input id="q-disk" v-model="form.disk_limit_gb" type="number" min="0" step="any" inputmode="decimal" aria-describedby="q-disk-hint" />
               <p id="q-disk-hint" class="font-mono text-xs text-muted-foreground">Default 10</p>
             </div>
           </div>

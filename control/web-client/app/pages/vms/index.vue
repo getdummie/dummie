@@ -1092,7 +1092,7 @@ async function confirmDelete() {
                 </div>
                 <div class="space-y-2">
                   <Label for="vm-mem">Memory (GB)</Label>
-                  <Input id="vm-mem" v-model="form.memory_gb" type="number" min="0.0625" step="any" inputmode="decimal" />
+                  <Input id="vm-mem" v-model="form.memory_gb" type="number" min="0" step="any" inputmode="decimal" />
                   <p class="font-mono text-xs text-muted-foreground">{{ fmtMiB(memRemaining) }} left</p>
                 </div>
               </div>
