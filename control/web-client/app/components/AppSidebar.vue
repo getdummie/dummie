@@ -11,6 +11,12 @@ const route = useRoute()
 watch(() => route.fullPath, () => {
   open.value = false
 })
+
+const releases = useReleases()
+onMounted(releases.load)
+watch(releases.open, (v) => {
+  if (v) open.value = false
+})
 </script>
 
 <template>
@@ -77,4 +83,6 @@ watch(() => route.fullPath, () => {
       <AppSidebarNav expanded />
     </SheetContent>
   </Sheet>
+
+  <ReleasesDialog v-if="releases.enabled.value" />
 </template>

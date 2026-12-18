@@ -27,6 +27,7 @@ interface SettingRow {
 const drafts = ref<Record<string, string>>({})
 
 const { authFetch } = useAuth()
+const releases = useReleases()
 
 const items = ref<SettingRow[]>([])
 const loading = ref(true)
@@ -100,6 +101,7 @@ async function save(row: SettingRow, value: boolean | string) {
     if (row.kind === 'secret') drafts.value = { ...drafts.value, [row.key]: '' }
     else if (row.kind === 'string') drafts.value = { ...drafts.value, [row.key]: saved.value }
     savedKey.value = row.key
+    if (row.key === 'update_check_enabled') releases.load()
   }
   catch (e) {
     row.value = previous

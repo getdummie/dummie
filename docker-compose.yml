@@ -29,6 +29,7 @@ services:
       dockerfile: Dockerfile.dev
     volumes:
       - ./control:/app
+      - ./VERSION:/VERSION:ro
     working_dir: /app
     ports:
       - 10.68.0.1:1323:1323

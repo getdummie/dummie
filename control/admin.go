@@ -81,6 +81,7 @@ type AdminHandler struct {
 	tasks *taskRunner
 	certs *certIssuer
 	proxy proxyAuthConfig
+	releases *ReleasesHandler
 }
 
 func pageParams(c *echo.Context) (limit, offset int32) {

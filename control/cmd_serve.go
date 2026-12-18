@@ -176,10 +176,12 @@ func runEchoServer(ctx context.Context, host string, port int, web fs.FS, pool *
 	certs := newCertIssuer(q, blobs, hub, proxyCfg)
 
 	tasks := newTaskRunner(q, pool, hub, certs, blobs)
+	releasesH := newReleasesHandler(q)
 	if pool != nil {
 		runnerCtx, stopRunner := context.WithCancel(context.Background())
 		defer stopRunner()
 		go tasks.run(runnerCtx)
+		go releasesH.Run(runnerCtx)
 	} else {
 		log.Print("DATABASE_URL not set; scheduled tasks will not run")
 	}
@@ -189,6 +191,7 @@ func runEchoServer(ctx context.Context, host string, port int, web fs.FS, pool *
 		blobs: blobs, tasks: tasks, certs: certs,
 		controlURL: proxyCfg.controlURL,
 		proxy:      proxyCfg,
+		releases:   releasesH,
 	}
 	admin := api.Group("/admin", adminJWT(cfg), auditMW(q))
 	admin.GET("/users", adminH.ListUsers)
@@ -312,6 +315,8 @@ func runEchoServer(ctx context.Context, host string, port int, web fs.FS, pool *
 	admin.GET("/audit-logs", auditH.List)
 
 	profileH := &ProfileHandler{q: q}
+	api.GET("/releases", releasesH.List, userJWT(cfg, q))
+
 	me := api.Group("/me", userJWT(cfg, q), auditMW(q))
 	me.GET("", profileH.GetMe)
 	me.PUT("", profileH.UpdateMe)

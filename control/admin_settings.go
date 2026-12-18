@@ -104,6 +104,9 @@ func (h *AdminHandler) UpdateSetting(c *echo.Context) error {
 	if def.Key == settingResolverUpstream {
 		pushCoreDNSConfigToAll(c.Request().Context(), h.q, h.hub)
 	}
+	if def.Key == settingUpdateCheckEnabled && h.releases != nil {
+		h.releases.settingChanged(parseSettingBool(row.Value))
+	}
 
 	updatedAt := ""
 	if row.UpdatedAt.Valid {

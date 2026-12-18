@@ -18,6 +18,8 @@ const (
 
 	settingSignupsEnabled = "signups_enabled"
 
+	settingUpdateCheckEnabled = "update_check_enabled"
+
 	settingDclientDownloadURL = "dclient_download_url"
 	settingDpipeDownloadURL   = "dpipe_download_url"
 	settingProxyDownloadURL   = "dproxy_download_url"
@@ -77,6 +79,15 @@ var settingDefs = []settingDef{
 			"sign-up page. With this off the form says so and the endpoint refuses. This " +
 			"governs that form only -- each sign-in provider below decides separately " +
 			"whether it may create accounts.",
+		Default: "true",
+	},
+	{
+		Key:   settingUpdateCheckEnabled,
+		Kind:  settingBool,
+		Label: "Check for updates",
+		Description: "Ask releases.dummie.dev once an hour whether a newer version is out, " +
+			"sending only this server's version, and show release notes under What's new in " +
+			"the sidebar. With this off nothing is sent and the button is hidden.",
 		Default: "true",
 	},
 	{

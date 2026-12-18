@@ -23,8 +23,9 @@ pre_cmd = [
 # Just plain old shell command. You could use `make` as well.
 # The client is built too, so a change that breaks it is caught here rather than
 # on the next manual build. Only ./tmp/main is run; ./tmp/dclient is a compile
-# check you can also just execute.
-cmd = "go build -buildvcs=false -o ./tmp/main . && go build -buildvcs=false -o ./tmp/dclient ./cmd/dclient"
+# check you can also just execute. ../VERSION is the repo's VERSION on the host and
+# the docker-compose mount at /VERSION in the container, so dev reports e.g. 0.0.63-dev.
+cmd = 'v=$(cat ../VERSION 2>/dev/null | tr -d "[:space:]"); go build -buildvcs=false -ldflags "-X main.version=${v:+$v-}dev" -o ./tmp/main . && go build -buildvcs=false -o ./tmp/dclient ./cmd/dclient'
 # Array of commands to run after ^C
 post_cmd = []
 # Binary file yields from 'cmd', will be deprecated soon, recommend using entrypoint.

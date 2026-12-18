@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { Component } from 'vue'
-import { BookOpen, Bot, Boxes, LayoutDashboard, LogOut, Plug, ScrollText, Settings, Shield } from '@lucide/vue'
+import { BookOpen, Bot, Boxes, LayoutDashboard, LogOut, Newspaper, Plug, ScrollText, Settings, Shield } from '@lucide/vue'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import {
   DropdownMenu,
@@ -27,6 +27,8 @@ const isAdmin = computed(() => user.value?.user_type === 'admin')
 
 const assistant = useAssistant()
 onMounted(assistant.refresh)
+
+const releases = useReleases()
 
 const initials = computed(() => {
   const u = user.value
@@ -111,6 +113,26 @@ const itemSize = computed(() => (props.expanded ? 'h-9 w-full gap-3 px-2.5' : 's
           </TooltipTrigger>
           <TooltipContent side="right" class="font-mono text-xs">
             {{ adminEntry.label }}
+          </TooltipContent>
+        </Tooltip>
+
+        <Tooltip v-if="releases.enabled.value" :disabled="expanded">
+          <TooltipTrigger as-child>
+            <button type="button" :class="[itemBase, itemSize]" @click="releases.show">
+              <span class="relative shrink-0">
+                <Newspaper class="size-[18px]" aria-hidden="true" />
+                <span
+                  v-if="releases.hasUnseen.value"
+                  class="absolute -right-0.5 -top-0.5 size-1.5 rounded-full bg-red-500"
+                  aria-hidden="true"
+                />
+              </span>
+              <span v-if="expanded" class="truncate font-mono text-[0.8rem]">What's new</span>
+              <span class="sr-only">{{ expanded ? '' : "What's new" }}{{ releases.hasUnseen.value ? ' (new)' : '' }}</span>
+            </button>
+          </TooltipTrigger>
+          <TooltipContent side="right" class="font-mono text-xs">
+            What's new
           </TooltipContent>
         </Tooltip>
 
