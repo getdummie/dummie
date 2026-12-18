@@ -104,7 +104,8 @@ const (
 	KindCacheReport JobKind = "cache.report"
 	KindCachePurge  JobKind = "cache.purge"
 
-	KindHostStatus JobKind = "host.status"
+	KindHostStatus  JobKind = "host.status"
+	KindHostMetrics JobKind = "host.metrics"
 
 	KindDiskPrepare JobKind = "disk.prepare"
 	KindDiskSeed    JobKind = "disk.seed"
@@ -427,7 +428,8 @@ type JobResult struct {
 	// not have is OK with no record.
 	Record *VMRecord `json:"record,omitempty"`
 
-	Status []ComponentStatus `json:"status,omitempty"`
+	Status  []ComponentStatus `json:"status,omitempty"`
+	Metrics *Metrics          `json:"metrics,omitempty"`
 }
 
 // ComponentStatus is one host service as dclient saw it when asked.

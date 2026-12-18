@@ -336,6 +336,8 @@ func sendHello(ctx context.Context, ws *websocket.Conn) error {
 type link struct {
 	ws   *websocket.Conn
 	data string
+	// live samples cpu for admins watching the host, apart from the 30s report.
+	live cpuSampler
 
 	mu sync.Mutex
 }
@@ -435,6 +437,8 @@ func (l *link) handleJob(ctx context.Context, env proto.Envelope) {
 		go l.reportImages(ctx, env.ID)
 	case proto.KindHostStatus:
 		go l.reportStatus(ctx, env.ID)
+	case proto.KindHostMetrics:
+		go l.reportMetrics(ctx, env.ID)
 	case proto.KindCachePurge:
 		if job.Cache == nil {
 			l.reply(ctx, env.ID, proto.JobResult{Kind: job.Kind, Error: "job named no cache files"})

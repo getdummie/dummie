@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ArrowLeft, Ban, RefreshCw, Trash2 } from '@lucide/vue'
+import { useDocumentVisibility } from '@vueuse/core'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -18,6 +19,7 @@ import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { TableCell, TableRow } from '@/components/ui/table'
+import MetricsCharts from '@/components/MetricsCharts.vue'
 import type { DataTableColumn } from '@/lib/table'
 
 definePageMeta({ middleware: ['auth', 'admin'] })
@@ -193,6 +195,26 @@ const statusVariant: Record<Client['status'], 'default' | 'secondary' | 'destruc
 }
 
 const reported = computed(() => !!client.value?.metrics?.reported_at)
+
+const visibility = useDocumentVisibility()
+const live = useMetricsPoll(async () => {
+  const res = await authFetch(`/admin/clients/${id.value}/metrics`)
+  if (!res.ok) throw new Error((await readMessage(res)) || `HTTP ${res.status}`)
+  const m: ClientMetrics = await res.json()
+  return {
+    cpu_count: m.cpu_count,
+    cpu_percent: m.cpu_percent,
+    load1: m.load1,
+    load5: m.load5,
+    load15: m.load15,
+    mem_total: m.mem_total_bytes,
+    mem_used: m.mem_used_bytes,
+    disk_total: m.disk_total_bytes,
+    disk_free: m.disk_total_bytes - m.disk_used_bytes,
+    uptime: m.uptime_seconds,
+  }
+}, () => !!client.value?.connected && visibility.value === 'visible', { keep: 300 })
+const liveOn = computed(() => !!client.value?.connected && !!live.latest.value)
 
 async function load(quiet = false) {
   if (!quiet) loading.value = true
@@ -916,12 +938,26 @@ async function confirmDelete() {
 
       <section aria-labelledby="metrics-heading" class="mt-6 rounded-lg border border-border p-4 sm:p-6">
         <h2 id="metrics-heading" class="text-sm font-semibold">Resources</h2>
-        <p class="mt-1 max-w-2xl text-sm text-muted-foreground">
+        <p v-if="liveOn" class="mt-1 max-w-2xl text-sm text-muted-foreground">
+          Read live from the host every 2 seconds while this page is open; the graphs cover the last 10 minutes.
+        </p>
+        <p v-else class="mt-1 max-w-2xl text-sm text-muted-foreground">
           The host's own snapshot, as of
           <span class="font-mono">{{ reported ? fmtDate(client.metrics.reported_at) : 'never' }}</span>.
+          <span v-if="client.connected && live.error.value" class="block font-mono text-xs">
+            Live metrics are unavailable: {{ live.error.value }}
+          </span>
         </p>
 
-        <p v-if="!reported" class="mt-4 font-mono text-xs text-muted-foreground">
+        <MetricsCharts
+          v-if="liveOn && live.latest.value"
+          class="mt-4"
+          :latest="live.latest.value"
+          :history="live.history.value"
+          :window-ms="600_000"
+          :error="live.error.value"
+        />
+        <p v-else-if="!reported" class="mt-4 font-mono text-xs text-muted-foreground">
           This client has never reported its metrics.
         </p>
         <dl v-else class="mt-4 grid gap-x-8 gap-y-4 sm:grid-cols-2 lg:grid-cols-4">

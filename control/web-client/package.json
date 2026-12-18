@@ -18,6 +18,8 @@
     "@pierre/trees": "^1.0.0-beta.6",
     "@scalar/api-reference": "^1.65.1",
     "@tanstack/vue-table": "^8.21.3",
+    "@unovis/ts": "^1.8.1",
+    "@unovis/vue": "^1.8.1",
     "@vueuse/core": "^14.4.0",
     "@xterm/addon-fit": "^0.10.0",
     "@xterm/addon-web-links": "^0.12.0",

@@ -1,4 +1,5 @@
 import { ref, shallowRef } from 'vue'
+import type { LiveMetrics } from '@/composables/useMetricsPoll'
 
 export type AgentPhase = 'connecting' | 'open' | 'closed' | 'error'
 
@@ -63,19 +64,6 @@ export interface AgentDirEntry {
   dir: boolean
   size: number
   modified: number
-}
-
-export interface AgentMetrics {
-  cpu_count: number
-  cpu_percent: number
-  load1: number
-  load5: number
-  load15: number
-  mem_total: number
-  mem_used: number
-  disk_total: number
-  disk_free: number
-  uptime: number
 }
 
 // AgentError keeps the daemon's code, e.g. "conflict" on a stale save.
@@ -289,8 +277,8 @@ export function useAgentSocket(vmId: () => string) {
     await request({ t: 'rm', path })
   }
 
-  async function metrics(): Promise<AgentMetrics> {
-    return await request({ t: 'metrics' }) as AgentMetrics
+  async function metrics(): Promise<LiveMetrics> {
+    return await request({ t: 'metrics' }) as LiveMetrics
   }
 
   function watch(cwd: string) {

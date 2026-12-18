@@ -2,27 +2,37 @@ package main
 
 import (
 	"bufio"
+	"context"
 	"os"
 	"runtime"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 
 	"control/internal/proto"
 )
 
 type cpuSampler struct {
+	mu                  sync.Mutex
 	prevBusy, prevTotal uint64
 }
 
 func (s *cpuSampler) collect(dataDir string) proto.Metrics {
 	m := proto.Metrics{CPUCount: runtime.NumCPU()}
+	s.mu.Lock()
 	m.CPUPercent = s.cpuPercent()
+	s.mu.Unlock()
 	m.Load1, m.Load5, m.Load15 = loadAvg()
 	m.MemTotalBytes, m.MemUsedBytes = memInfo()
 	m.DiskTotalBytes, m.DiskUsedBytes = diskUsage(dataDir)
 	m.UptimeSeconds = uptime()
 	return m
+}
+
+func (l *link) reportMetrics(ctx context.Context, jobID string) {
+	m := l.live.collect(l.data)
+	l.reply(context.WithoutCancel(ctx), jobID, proto.JobResult{Kind: proto.KindHostMetrics, OK: true, Metrics: &m})
 }
 
 func (s *cpuSampler) cpuPercent() float64 {
