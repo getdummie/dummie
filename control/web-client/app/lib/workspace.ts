@@ -1,9 +1,9 @@
-import { ArrowLeftRight, Bot, FileCode, FileDiff, Globe, Monitor, SquareTerminal } from '@lucide/vue'
+import { Activity, ArrowLeftRight, Bot, FileCode, FileDiff, Globe, Monitor, SquareTerminal } from '@lucide/vue'
 
 export const GRID_COLS = 24
 export const GRID_ROWS = 24
 
-export type PanelType = 'chat' | 'console' | 'files' | 'transfer' | 'network' | 'diff' | 'desktop'
+export type PanelType = 'chat' | 'console' | 'files' | 'transfer' | 'network' | 'diff' | 'desktop' | 'metrics'
 
 export interface GridItem {
   panel: PanelType
@@ -30,6 +30,7 @@ export const panels: Record<PanelType, { label: string, icon: typeof Bot }> = {
   network: { label: 'network', icon: Globe },
   diff: { label: 'diff', icon: FileDiff },
   desktop: { label: 'desktop', icon: Monitor },
+  metrics: { label: 'metrics', icon: Activity },
 }
 
 export const panelTypes = Object.keys(panels) as PanelType[]

@@ -31,6 +31,7 @@ type client struct {
 	watch   string
 	uploads map[string]*upload
 	writes  map[string]*bytes.Buffer
+	cpu     cpuTimes
 }
 
 type request struct {
@@ -223,6 +224,8 @@ func (c *client) dispatch(r request) {
 		c.writeFile(r)
 	case "read_raw":
 		go c.readRaw(r)
+	case "metrics":
+		go c.metrics(r)
 	case "browser_call":
 		c.mu.Lock()
 		c.bridge = true

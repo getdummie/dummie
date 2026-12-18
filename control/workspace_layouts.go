@@ -25,7 +25,7 @@ const (
 
 var workspacePanels = map[string]bool{
 	"chat": true, "console": true, "files": true, "transfer": true,
-	"network": true, "diff": true, "desktop": true,
+	"network": true, "diff": true, "desktop": true, "metrics": true,
 }
 
 type workspaceItem struct {

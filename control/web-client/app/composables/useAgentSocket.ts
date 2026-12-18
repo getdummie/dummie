@@ -65,6 +65,19 @@ export interface AgentDirEntry {
   modified: number
 }
 
+export interface AgentMetrics {
+  cpu_count: number
+  cpu_percent: number
+  load1: number
+  load5: number
+  load15: number
+  mem_total: number
+  mem_used: number
+  disk_total: number
+  disk_free: number
+  uptime: number
+}
+
 // AgentError keeps the daemon's code, e.g. "conflict" on a stale save.
 export class AgentError extends Error {
   constructor(message: string, readonly code?: string) {
@@ -75,7 +88,7 @@ export class AgentError extends Error {
 type Msg = Record<string, any>
 type Pending = { resolve: (m: Msg) => void, reject: (e: Error) => void }
 
-const replyTypes = new Set(['opened', 'models', 'uploaded', 'upload_ack', 'ok', 'sessions', 'stat', 'file', 'written', 'write_ack', 'raw', 'ls'])
+const replyTypes = new Set(['opened', 'models', 'uploaded', 'upload_ack', 'ok', 'sessions', 'stat', 'file', 'written', 'write_ack', 'raw', 'ls', 'metrics'])
 // Base64 grows a chunk by a third, and dpipe takes 1 MiB per message.
 const uploadChunk = 512 * 1024
 // Characters, not bytes: JSON escaping can grow them, and dpipe takes 1 MiB.
@@ -276,6 +289,10 @@ export function useAgentSocket(vmId: () => string) {
     await request({ t: 'rm', path })
   }
 
+  async function metrics(): Promise<AgentMetrics> {
+    return await request({ t: 'metrics' }) as AgentMetrics
+  }
+
   function watch(cwd: string) {
     if (cwd === watching) return
     watching = cwd
@@ -295,7 +312,7 @@ export function useAgentSocket(vmId: () => string) {
     ws = null
   }
 
-  return { phase, error, hello, sessions, diff, connect, close, request, prompt, abort, models, setModel, setEffort, rename, upload, readFile, readRaw, writeFile, list, remove, watch, on }
+  return { phase, error, hello, sessions, diff, connect, close, request, prompt, abort, models, setModel, setEffort, rename, upload, readFile, readRaw, writeFile, list, remove, metrics, watch, on }
 }
 
 function fromBase64(s: string): Uint8Array<ArrayBuffer> {
