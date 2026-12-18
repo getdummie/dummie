@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { CircleCheck, FolderPlus } from '@lucide/vue'
+import { CircleCheck, FolderPlus, Plus } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import AgentComposer from '@/components/agent/AgentComposer.vue'
 import AgentCwdInput from '@/components/agent/AgentCwdInput.vue'
 import AgentHarnessIcon from '@/components/agent/AgentHarnessIcon.vue'
+import AgentSessions from '@/components/agent/AgentSessions.vue'
 import AgentThread from '@/components/agent/AgentThread.vue'
 
 const ws = useInjectedAgentWorkspace()
@@ -13,6 +14,21 @@ const uid = useId()
 
 <template>
   <div class="flex min-h-0 flex-1 flex-col">
+    <div class="flex items-center gap-1 border-b border-border px-2 py-1.5">
+      <AgentHarnessIcon v-if="ws.activeKey" :harness="ws.harness" class="ml-1" />
+      <h2 class="min-w-0 flex-1 truncate px-1 text-sm" :class="!ws.activeKey && 'text-muted-foreground'">{{ ws.title }}</h2>
+      <AgentSessions
+        :sessions="ws.sessions"
+        :active="ws.activeKey"
+        :home="ws.hello?.home"
+        :renamable="ws.renamable"
+        :rename="ws.renameSession"
+        @open="ws.openSession"
+      />
+      <Button variant="ghost" size="icon" class="size-7 shrink-0" aria-label="new session" :disabled="!ws.activeKey" @click="ws.startNew">
+        <Plus class="size-4" aria-hidden="true" />
+      </Button>
+    </div>
     <div v-if="!ws.activeKey" class="mt-10 w-full px-4">
       <p :id="`${uid}-harness`" class="eyebrow mb-2 text-muted-foreground">agent</p>
       <Tabs :model-value="ws.harness" class="mb-6" @update:model-value="ws.pickHarness(String($event))">

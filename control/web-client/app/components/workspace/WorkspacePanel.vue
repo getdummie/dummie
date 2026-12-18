@@ -2,7 +2,6 @@
 import AgentChanges from '@/components/agent/AgentChanges.vue'
 import AgentChatPanel from '@/components/agent/AgentChatPanel.vue'
 import AgentFilesPanel from '@/components/agent/AgentFilesPanel.vue'
-import AgentSessions from '@/components/agent/AgentSessions.vue'
 import AgentTransfer from '@/components/agent/AgentTransfer.vue'
 import VmDestinations from '@/components/VmDestinations.vue'
 import WorkspaceConsole from '@/components/workspace/WorkspaceConsole.vue'
@@ -39,15 +38,5 @@ const ws = useInjectedAgentWorkspace()
     @git-init="ws.gitInit"
     @edited="ws.onEdited"
     @open-file="ws.openFile"
-  />
-  <AgentSessions
-    v-else-if="panel === 'sessions'"
-    :sessions="ws.sessions"
-    :active="ws.activeKey"
-    :home="ws.hello?.home"
-    :renamable="ws.renamable"
-    :rename="ws.renameSession"
-    @open="ws.openSession"
-    @new="ws.startNew"
   />
 </template>

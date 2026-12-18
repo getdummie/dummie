@@ -25,7 +25,7 @@ const (
 
 var workspacePanels = map[string]bool{
 	"chat": true, "console": true, "files": true, "transfer": true,
-	"network": true, "diff": true, "sessions": true, "desktop": true,
+	"network": true, "diff": true, "desktop": true,
 }
 
 type workspaceItem struct {
@@ -57,8 +57,7 @@ var defaultWorkspaceLayout = workspaceLayoutDTO{
 	Name:    "default",
 	Builtin: true,
 	Layout: workspaceGrid{Items: []workspaceItem{
-		{Panel: "sessions", X: 0, Y: 0, W: 4, H: 24},
-		{Panel: "chat", X: 4, Y: 0, W: 12, H: 24},
+		{Panel: "chat", X: 0, Y: 0, W: 16, H: 24},
 		{Panel: "diff", X: 16, Y: 0, W: 8, H: 24},
 	}},
 }
@@ -75,9 +74,13 @@ type vmWorkspaceReq struct {
 func toWorkspaceLayoutDTO(w db.WorkspaceLayout) workspaceLayoutDTO {
 	var grid workspaceGrid
 	_ = json.Unmarshal(w.Layout, &grid)
-	if grid.Items == nil {
-		grid.Items = []workspaceItem{}
+	items := []workspaceItem{}
+	for _, it := range grid.Items {
+		if workspacePanels[it.Panel] {
+			items = append(items, it)
+		}
 	}
+	grid.Items = items
 	return workspaceLayoutDTO{
 		ID:        uuid.UUID(w.ID.Bytes).String(),
 		Name:      w.Name,
