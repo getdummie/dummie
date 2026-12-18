@@ -254,6 +254,10 @@ async function refreshTargets() {
   }
 }
 
+function refreshAll() {
+  void Promise.all([refreshTargets(), refreshDenied()])
+}
+
 const addOpen = ref(false)
 const adding = ref(false)
 const addError = ref<string | null>(null)
@@ -1100,8 +1104,8 @@ function groupMeta(g: VmGroup) {
           size="sm"
           class="font-mono text-xs"
           :disabled="targetsRefreshing"
-          aria-label="Refresh allowed destinations"
-          @click="refreshTargets"
+          aria-label="Refresh allowed and denied destinations"
+          @click="refreshAll"
         >
           <RefreshCw :class="['size-4', targetsRefreshing && 'animate-spin']" aria-hidden="true" />
           <span class="sr-only @md:not-sr-only">Refresh</span>
@@ -1382,8 +1386,8 @@ function groupMeta(g: VmGroup) {
             size="sm"
             class="font-mono text-xs"
             :disabled="deniedRefreshing"
-            aria-label="Refresh denied attempts"
-            @click="refreshDenied"
+            aria-label="Refresh allowed and denied destinations"
+            @click="refreshAll"
           >
             <RefreshCw :class="['size-4', deniedRefreshing && 'animate-spin']" aria-hidden="true" />
             <span class="sr-only @md:not-sr-only">Refresh</span>
