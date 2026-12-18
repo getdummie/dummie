@@ -67,15 +67,15 @@ const fullName = computed(() => {
   return [u.first_name, u.last_name].filter(Boolean).join(' ') || '—'
 })
 
-const form = reactive({ vcpu_limit: '', memory_limit_mib: '', disk_limit_mib: '' })
+const form = reactive({ vcpu_limit: '', memory_limit_gb: '', disk_limit_gb: '' })
 const saving = ref(false)
 const saveError = ref<string | null>(null)
 const saved = ref(false)
 
 function resetForm(u: AdminUser) {
   form.vcpu_limit = String(u.vcpu_limit)
-  form.memory_limit_mib = String(u.memory_limit_mib)
-  form.disk_limit_mib = String(u.disk_limit_mib)
+  form.memory_limit_gb = miBToGB(u.memory_limit_mib)
+  form.disk_limit_gb = miBToGB(u.disk_limit_mib)
 }
 
 function discardEdits() {
@@ -83,21 +83,12 @@ function discardEdits() {
   saveError.value = null
 }
 
-function asGiB(mib: number) {
-  if (!Number.isFinite(mib) || mib <= 0) return null
-  const gib = mib / 1024
-  return Number.isInteger(gib) ? `${gib} GiB` : `${gib.toFixed(2)} GiB`
-}
-
-const memoryGiB = computed(() => asGiB(Number(form.memory_limit_mib)))
-const diskGiB = computed(() => asGiB(Number(form.disk_limit_mib)))
-
 const dirty = computed(() => {
   const u = user.value
   if (!u) return false
   return form.vcpu_limit !== String(u.vcpu_limit)
-    || form.memory_limit_mib !== String(u.memory_limit_mib)
-    || form.disk_limit_mib !== String(u.disk_limit_mib)
+    || String(form.memory_limit_gb) !== miBToGB(u.memory_limit_mib)
+    || String(form.disk_limit_gb) !== miBToGB(u.disk_limit_mib)
 })
 
 const keyForm = reactive({ public_key: '' })
@@ -167,6 +158,13 @@ async function load() {
 onMounted(load)
 
 async function saveQuota() {
+  const memory = gbToMiB(form.memory_limit_gb)
+  const disk = gbToMiB(form.disk_limit_gb)
+  if (memory === null || disk === null) {
+    saveError.value = 'Memory and disk must be numbers of GB — e.g. 1 or 0.5.'
+    saved.value = false
+    return
+  }
   saving.value = true
   saveError.value = null
   saved.value = false
@@ -176,8 +174,8 @@ async function saveQuota() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         vcpu_limit: Number(form.vcpu_limit),
-        memory_limit_mib: Number(form.memory_limit_mib),
-        disk_limit_mib: Number(form.disk_limit_mib),
+        memory_limit_mib: memory,
+        disk_limit_mib: disk,
       }),
     })
     if (!res.ok) throw new Error((await readMessage(res)) || `HTTP ${res.status}`)
@@ -388,18 +386,14 @@ async function saveKey() {
               <p class="font-mono text-xs text-muted-foreground">Default 2</p>
             </div>
             <div class="space-y-2">
-              <Label for="q-mem">Memory (MiB)</Label>
-              <Input id="q-mem" v-model="form.memory_limit_mib" type="number" min="128" step="128" inputmode="numeric" aria-describedby="q-mem-hint" />
-              <p id="q-mem-hint" class="font-mono text-xs text-muted-foreground">
-                Default 1024 (1 GiB)<span v-if="memoryGiB"> · currently {{ memoryGiB }}</span>
-              </p>
+              <Label for="q-mem">Memory (GB)</Label>
+              <Input id="q-mem" v-model="form.memory_limit_gb" type="number" min="0.125" step="any" inputmode="decimal" aria-describedby="q-mem-hint" />
+              <p id="q-mem-hint" class="font-mono text-xs text-muted-foreground">Default 1</p>
             </div>
             <div class="space-y-2">
-              <Label for="q-disk">Disk (MiB)</Label>
-              <Input id="q-disk" v-model="form.disk_limit_mib" type="number" min="1024" step="1024" inputmode="numeric" aria-describedby="q-disk-hint" />
-              <p id="q-disk-hint" class="font-mono text-xs text-muted-foreground">
-                Default 10240 (10 GiB)<span v-if="diskGiB"> · currently {{ diskGiB }}</span>
-              </p>
+              <Label for="q-disk">Disk (GB)</Label>
+              <Input id="q-disk" v-model="form.disk_limit_gb" type="number" min="1" step="any" inputmode="decimal" aria-describedby="q-disk-hint" />
+              <p id="q-disk-hint" class="font-mono text-xs text-muted-foreground">Default 10</p>
             </div>
           </div>
 
