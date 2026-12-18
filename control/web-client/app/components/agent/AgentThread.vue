@@ -98,6 +98,17 @@ function jump(i: number) {
   turnEl(i)?.scrollIntoView({ block: 'start', behavior: 'smooth' })
 }
 
+async function toBottom() {
+  pinned.value = true
+  await nextTick()
+  requestAnimationFrame(() => scroller.value?.scrollTo({ top: scroller.value.scrollHeight }))
+}
+
+onMounted(toBottom)
+watch(() => props.chat, (next, prev) => {
+  if (next !== prev) void toBottom()
+})
+
 // Follow the stream only while the reader is at the bottom.
 watch(() => props.chat, async () => {
   await nextTick()
