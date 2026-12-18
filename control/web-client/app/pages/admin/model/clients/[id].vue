@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowLeft, Ban, RefreshCw, Trash2 } from '@lucide/vue'
+import { ArrowLeft, ArrowUpCircle, Ban, RefreshCw, Trash2 } from '@lucide/vue'
 import { useDocumentVisibility } from '@vueuse/core'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
@@ -654,6 +654,19 @@ async function confirmDelete() {
           <Button
             variant="outline"
             size="sm"
+            class="font-mono text-xs"
+            :disabled="!client.connected || servicesDirty || savingServices"
+            :title="!client.connected
+              ? 'This host is not connected'
+              : servicesDirty ? 'Save the versions under managed binaries first' : undefined"
+            @click="upgradeOpen = true"
+          >
+            <ArrowUpCircle class="size-4" aria-hidden="true" />
+            Upgrade now
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
             class="font-mono text-xs text-destructive hover:text-destructive"
             :disabled="client.status === 'revoked' || client.status === 'deleting' || revoking"
             :aria-label="client.status === 'revoked'
@@ -849,7 +862,7 @@ async function confirmDelete() {
         <p class="mt-2 max-w-2xl text-sm text-muted-foreground">
           Saving records what this host should run and installs anything it is missing. It does not move
           a binary that is already there — nothing does that on its own, not a reconnect and not a
-          control server deploy. <span class="text-foreground">Upgrade now</span> is what moves it.
+          control server deploy. <span class="text-foreground">Upgrade now</span>, at the top of the page, is what moves it.
         </p>
         <p class="mt-2 max-w-2xl text-sm text-muted-foreground">
           dinit is the odd one out: not a service on the host, but the init copied into each rootfs
@@ -918,19 +931,6 @@ async function confirmDelete() {
               @click="seedServices"
             >
               Reset
-            </Button>
-
-            <Button
-              type="button"
-              variant="outline"
-              class="ml-auto font-mono text-xs"
-              :disabled="!client.connected || servicesDirty || savingServices"
-              :title="!client.connected
-                ? 'This host is not connected'
-                : servicesDirty ? 'Save the versions first' : undefined"
-              @click="upgradeOpen = true"
-            >
-              Upgrade now
             </Button>
           </div>
         </form>
