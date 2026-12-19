@@ -265,3 +265,71 @@ sudo systemctl restart ssh.socket
 # check doctor
 dclient doctor
 ```
+
+
+## Setup for when PC reboots
+
+- Start python server for VNs to pull binaries from
+
+```sh
+nix shell nixpkgs#python314
+python -m http.server -b 10.68.0.1 8081
+```
+
+- Start VMs
+
+```sh
+nix run ./nix-vms#qemu-host-1 # start (also: `just vm-start`)
+nix run ./nix-vms#qemu-host-2
+nix run ./nix-vms#fakefsx
+nix run ./nix-vms#fakeedge
+```
+
+- Delete `fakeedge` VM from the admin clients dashboard
+
+- Restart `dclient` on `fakeedge`
+
+```sh
+ssh -p 2222 ubuntu@10.68.0.11
+sudo systemctl restart dclient
+```
+
+- in domains set fakeedge as the edge for domain dum.bureaucat.org
+
+- Delete qemu-host-1 from control
+
+- Restart `dclient` on `qemu-host-1`
+
+```sh
+just vm-ssh-1
+sudo tee /etc/dclient/config.yaml > /dev/null <<'EOF'
+control_url: http://10.68.0.1:1323
+# enrollment_key: paste-once-then-it-is-ignored
+insecure: true
+
+data_dir: /var/lib/dclient
+socket: /run/dclient/dclient.sock
+group: dclient
+
+features:
+  ip_forward: true
+  kvm_access: true
+  nftables: true
+  docker_compat: true
+  suricata: true
+  dhcp: true
+  metadata: true
+
+network:
+  pool: 10.64.0.0/16
+  gateway: 10.64.0.1
+  uplink: enp0s2
+  dns: 1.1.1.1
+  queues: 4
+EOF
+sudo systemctl restart dclient
+```
+
+- Repeat the same for `qemu-host-2`
+
+
