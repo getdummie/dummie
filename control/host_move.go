@@ -83,15 +83,12 @@ func startHostMove(ctx context.Context, q *db.Queries, hub *Hub, vm db.Vm, targe
 	if !hub.Connected(uuid.UUID(to.Bytes).String()) {
 		return vm, echo.NewHTTPError(http.StatusConflict, "that host is not connected")
 	}
-	// Booting it next to a stale copy would have both fight over the disk lock.
-	stale, err := q.ListVMHostEvictions(ctx, client.MachineID)
+	stale, err := holdsStaleCopy(ctx, q, client.MachineID, vm.ID)
 	if err != nil {
 		return vm, echo.NewHTTPError(http.StatusInternalServerError, "could not check that host for an old copy of this vm")
 	}
-	for _, e := range stale {
-		if e.Vm == vm.ID {
-			return vm, echo.NewHTTPError(http.StatusConflict, "that host is still removing its old copy of this vm; try again in a minute")
-		}
+	if stale {
+		return vm, echo.NewHTTPError(http.StatusConflict, "that host is still removing its old copy of this vm; try again in a minute")
 	}
 	row, err := beginHostMove(ctx, q, vm, to, client.Hostname, offline, false, by)
 	if errors.Is(err, errHostMoveRaced) {
@@ -101,6 +98,21 @@ func startHostMove(ctx context.Context, q *db.Queries, hub *Hub, vm db.Vm, targe
 		return vm, echo.NewHTTPError(http.StatusInternalServerError, err.Error())
 	}
 	return row, nil
+}
+
+// holdsStaleCopy says whether a machine still has to evict its old copy of vm.
+// Booting it next to that copy would have both fight over the disk lock.
+func holdsStaleCopy(ctx context.Context, q *db.Queries, machineID string, vm pgtype.UUID) (bool, error) {
+	stale, err := q.ListVMHostEvictions(ctx, machineID)
+	if err != nil {
+		return false, err
+	}
+	for _, e := range stale {
+		if e.Vm == vm {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 // hostMoveBlocker says why vm cannot leave its host now, or "" when it can.
@@ -423,9 +435,12 @@ func (r *taskRunner) startMovedVM(ctx context.Context, vm db.Vm, p vmHostMovePay
 	}
 }
 
-// actOnParkedVM runs an action on a vm that has no host. Only a destroy makes
-// sense there, and it only has to release the volume for the fsx sweep.
-func actOnParkedVM(ctx context.Context, pool *pgxpool.Pool, q *db.Queries, vm db.Vm, kind proto.JobKind) (db.Vm, error) {
+// actOnParkedVM runs an action on a vm that has no host. A start puts it on a
+// host first, and a destroy only has to release the volume for the fsx sweep.
+func actOnParkedVM(ctx context.Context, pool *pgxpool.Pool, q *db.Queries, hub *Hub, vm db.Vm, kind proto.JobKind, by pgtype.UUID) (db.Vm, error) {
+	if kind == proto.KindVMStart {
+		return startParkedVM(ctx, q, hub, vm, by)
+	}
 	if kind != proto.KindVMDestroy {
 		return vm, echo.NewHTTPError(http.StatusConflict, "this vm has no host; move it to one first")
 	}
@@ -435,6 +450,48 @@ func actOnParkedVM(ctx context.Context, pool *pgxpool.Pool, q *db.Queries, vm db
 	cancelTasksForSubject(ctx, q, subjectVM, vm.ID, "the vm was destroyed before its ttl ran out")
 	vm.Status = "gone"
 	return vm, nil
+}
+
+// startParkedVM moves a vm that has no host to the least loaded connected one,
+// and boots it there once the move is done.
+func startParkedVM(ctx context.Context, q *db.Queries, hub *Hub, vm db.Vm, by pgtype.UUID) (db.Vm, error) {
+	if msg := hostMoveBlocker(vm, true); msg != "" {
+		return vm, echo.NewHTTPError(http.StatusConflict, msg)
+	}
+	hosts, err := q.ListAvailableHosts(ctx)
+	if err != nil {
+		return vm, echo.NewHTTPError(http.StatusInternalServerError, "could not list hosts")
+	}
+	busy := false
+	for _, h := range hosts {
+		if !hub.Connected(uuid.UUID(h.ID.Bytes).String()) {
+			continue
+		}
+		client, err := q.GetClientByID(ctx, h.ID)
+		if err != nil {
+			return vm, echo.NewHTTPError(http.StatusInternalServerError, "could not read host")
+		}
+		stale, err := holdsStaleCopy(ctx, q, client.MachineID, vm.ID)
+		if err != nil {
+			return vm, echo.NewHTTPError(http.StatusInternalServerError, "could not check that host for an old copy of this vm")
+		}
+		if stale {
+			busy = true
+			continue
+		}
+		row, err := beginHostMove(ctx, q, vm, h.ID, h.Hostname, true, true, by)
+		if errors.Is(err, errHostMoveRaced) {
+			return vm, echo.NewHTTPError(http.StatusConflict, "this vm changed; reload and try again")
+		}
+		if err != nil {
+			return vm, echo.NewHTTPError(http.StatusInternalServerError, err.Error())
+		}
+		return row, nil
+	}
+	if busy {
+		return vm, echo.NewHTTPError(http.StatusConflict, "every connected host is still removing an old copy of this vm; try again in a minute")
+	}
+	return vm, echo.NewHTTPError(http.StatusConflict, "this vm has no host, and no host is connected right now")
 }
 
 func destroyParkedVM(ctx context.Context, pool *pgxpool.Pool, q *db.Queries, id pgtype.UUID) error {

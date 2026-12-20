@@ -265,7 +265,7 @@ const dropOpen = ref(false)
 const hasGuest = computed(() => !!vm.value?.vm_id && vm.value.status !== 'gone')
 const switchable = computed(() => {
   const v = vm.value
-  return !!v?.vm_id && !!v.client_id && !v.disk_moving && !v.host_moving && (v.status === 'running' || v.status === 'stopped')
+  return !!v?.vm_id && (!!v.client_id || v.status === 'stopped') && !v.disk_moving && !v.host_moving && (v.status === 'running' || v.status === 'stopped')
 })
 const movable = computed(() => {
   const v = vm.value

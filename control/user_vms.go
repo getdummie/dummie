@@ -863,7 +863,7 @@ func (h *UserHandler) CreateVM(c *echo.Context) error {
 }
 
 // @Summary     Start a VM
-// @Description Pushes the job to the host and returns immediately: 202 means the frame was delivered, not that the guest is up. Poll GET /vms/{id} for the outcome.
+// @Description Pushes the job to the host and returns immediately: 202 means the frame was delivered, not that the guest is up. Poll GET /vms/{id} for the outcome. A VM whose host was deleted is first moved to the least loaded connected host, and host_moving is true until it boots there.
 // @Tags        vms
 // @Produce     json
 // @Security    BearerAuth
@@ -938,7 +938,8 @@ func (h *UserHandler) actOnVM(c *echo.Context, kind proto.JobKind) error {
 	}
 
 	if !row.ClientID.Valid {
-		if row, err = actOnParkedVM(ctx, h.pool, h.q, row, kind); err != nil {
+		by, _ := callerID(c)
+		if row, err = actOnParkedVM(ctx, h.pool, h.q, h.hub, row, kind, by); err != nil {
 			return err
 		}
 		return c.JSON(http.StatusAccepted, toVMDTO(row))

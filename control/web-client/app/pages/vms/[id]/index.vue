@@ -155,7 +155,7 @@ const isRunning = computed(() => {
 })
 const switchable = computed(() => {
   const v = vm.value
-  return !!v?.vm_id && !!v.client_id && !v.disk_moving && !v.host_moving && (v.status === 'running' || v.status === 'stopped')
+  return !!v?.vm_id && (!!v.client_id || v.status === 'stopped') && !v.disk_moving && !v.host_moving && (v.status === 'running' || v.status === 'stopped')
 })
 
 const purging = ref<{ until: number } | null>(null)

@@ -428,7 +428,11 @@ func (h *AdminHandler) actOnVM(c *echo.Context, kind proto.JobKind) error {
 	}
 
 	if !row.ClientID.Valid {
-		if row, err = actOnParkedVM(ctx, h.pool, h.q, row, kind); err != nil {
+		var by pgtype.UUID
+		if uid, _ := c.Get("uid").(string); uid != "" {
+			by, _ = parseUUID(uid)
+		}
+		if row, err = actOnParkedVM(ctx, h.pool, h.q, h.hub, row, kind, by); err != nil {
 			return err
 		}
 		return c.JSON(http.StatusAccepted, toVMDTO(row))
