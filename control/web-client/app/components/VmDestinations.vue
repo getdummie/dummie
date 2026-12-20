@@ -2,7 +2,7 @@
 // The VM's allowed and denied destinations, shared by /vms/[id] and the agent's
 // network tab; it loads and edits them on its own.
 import { createReusableTemplate } from '@vueuse/core'
-import { Check, ClockPlus, Globe, Layers, Pencil, Pin, Plus, RefreshCw, Trash2 } from '@lucide/vue'
+import { Check, ClockPlus, Globe, Layers, Pencil, Pin, Plus, RefreshCw, ScanSearch, Trash2 } from '@lucide/vue'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -760,7 +760,7 @@ function groupMeta(g: VmGroup) {
   <TooltipProvider :delay-duration="150">
   <DefineHosts v-slot="{ hosts, hidden, rowId }">
     <ul v-if="hosts.length" class="mt-1 space-y-0.5 text-xs text-muted-foreground">
-      <li v-for="h in hosts" :key="h.host" class="break-all">
+      <li v-for="h in hosts" :key="h.host" class="[overflow-wrap:anywhere]">
         {{ h.host }} <span class="whitespace-nowrap">· {{ timeAgo(h.last_seen) }}</span>
       </li>
       <li v-if="hidden">
@@ -772,12 +772,13 @@ function groupMeta(g: VmGroup) {
   </DefineHosts>
 
   <DefineGroupActions v-slot="{ g }">
-    <div v-if="timeLeft(g.expires_at) !== 'overdue'" class="flex shrink-0 items-center justify-end gap-1">
+    <div v-if="timeLeft(g.expires_at) !== 'overdue'" class="flex shrink-0 items-center justify-end gap-0.5 @md:gap-1">
       <Tooltip v-if="g.expires_at">
         <TooltipTrigger as-child>
           <Button
             variant="ghost"
             size="icon-sm"
+            class="size-7 @md:size-8"
             :disabled="makingPermanent === g.id"
             :aria-label="`Keep group ${g.name} permanently`"
             @click="makeGroupPermanent(g)"
@@ -792,7 +793,7 @@ function groupMeta(g: VmGroup) {
           <Button
             variant="ghost"
             size="icon-sm"
-            class="text-destructive hover:text-destructive"
+            class="size-7 text-destructive hover:text-destructive @md:size-8"
             :disabled="removing === g.id"
             :aria-label="`Remove group ${g.name}`"
             @click="detachGroup(g)"
@@ -806,12 +807,13 @@ function groupMeta(g: VmGroup) {
   </DefineGroupActions>
 
   <DefineTargetActions v-slot="{ t }">
-    <div v-if="timeLeft(t.expires_at) !== 'overdue'" class="flex shrink-0 items-center justify-end gap-1">
+    <div v-if="timeLeft(t.expires_at) !== 'overdue'" class="flex shrink-0 items-center justify-end gap-0.5 @md:gap-1">
       <Tooltip v-if="t.expires_at">
         <TooltipTrigger as-child>
           <Button
             variant="ghost"
             size="icon-sm"
+            class="size-7 @md:size-8"
             :disabled="makingPermanent === t.id"
             :aria-label="`Allow ${t.destination} permanently`"
             @click="makePermanent(t)"
@@ -826,6 +828,7 @@ function groupMeta(g: VmGroup) {
           <Button
             variant="ghost"
             size="icon-sm"
+            class="size-7 @md:size-8"
             :aria-label="`Edit destination ${t.destination}`"
             @click="openEditTarget(t)"
           >
@@ -839,7 +842,7 @@ function groupMeta(g: VmGroup) {
           <Button
             variant="ghost"
             size="icon-sm"
-            class="text-destructive hover:text-destructive"
+            class="size-7 text-destructive hover:text-destructive @md:size-8"
             :disabled="removing === t.id"
             :aria-label="`Remove destination ${t.destination}`"
             @click="removeTarget(t)"
@@ -853,14 +856,19 @@ function groupMeta(g: VmGroup) {
   </DefineTargetActions>
 
     <section aria-labelledby="targets-heading" class="rounded-lg border border-border">
-      <div class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-3 p-4 @3xl:grid-cols-[minmax(0,1fr)_auto_auto]">
+      <div class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-3 p-3 @md:p-4 @3xl:grid-cols-[minmax(0,1fr)_auto_auto_auto]">
         <h2 id="targets-heading" class="col-start-1 row-start-1 text-sm font-semibold">Allowed destinations</h2>
-        <div class="col-span-2 row-start-2 flex flex-wrap items-center gap-2 @3xl:col-span-1 @3xl:col-start-2 @3xl:row-start-1">
+        <div class="col-start-1 row-start-2 flex flex-wrap items-center gap-1.5 @md:gap-2 @3xl:col-start-2 @3xl:row-start-1">
         <Dialog v-if="!allowAll && allowEverythingEnabled" v-model:open="openAllOpen" @update:open="(v: boolean) => !v && resetOpenAllForm()">
-          <Button size="sm" variant="outline" class="font-mono text-xs" @click="resetOpenAllForm(); openAllOpen = true">
-            <Globe class="size-4" aria-hidden="true" />
-            Allow everything
-          </Button>
+          <Tooltip>
+            <TooltipTrigger as-child>
+              <Button size="sm" variant="outline" class="w-8 font-mono text-xs has-[>svg]:px-0 @md:w-auto @md:has-[>svg]:px-2.5" aria-label="Allow everything for a while" @click="resetOpenAllForm(); openAllOpen = true">
+                <Globe class="size-4" aria-hidden="true" />
+                <span class="sr-only @md:not-sr-only">Allow everything</span>
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>Allow everything for a while</TooltipContent>
+          </Tooltip>
           <DialogContent>
             <DialogHeader>
               <DialogTitle>Allow everything for a while</DialogTitle>
@@ -910,9 +918,15 @@ function groupMeta(g: VmGroup) {
         </Dialog>
 
         <Dialog v-model:open="resolveOpen" @update:open="(v: boolean) => !v && resetResolveForm()">
-          <Button size="sm" variant="outline" class="font-mono text-xs" @click="resolveOpen = true">
-            From a hostname
-          </Button>
+          <Tooltip>
+            <TooltipTrigger as-child>
+              <Button size="sm" variant="outline" class="w-8 font-mono text-xs has-[>svg]:px-0 @md:w-auto @md:has-[>svg]:px-2.5" aria-label="Allow a hostname on another port" @click="resolveOpen = true">
+                <ScanSearch class="size-4" aria-hidden="true" />
+                <span class="sr-only @md:not-sr-only">From a hostname</span>
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>Allow a hostname on another port</TooltipContent>
+          </Tooltip>
           <DialogContent>
             <DialogHeader>
               <DialogTitle>Allow a hostname on another port</DialogTitle>
@@ -1027,10 +1041,15 @@ function groupMeta(g: VmGroup) {
         </Dialog>
 
         <Dialog v-model:open="groupOpen" @update:open="(v: boolean) => !v && resetGroupForm()">
-          <Button size="sm" variant="outline" class="font-mono text-xs" @click="resetGroupForm(); loadAvailableGroups(); groupOpen = true">
-            <Layers class="size-4" aria-hidden="true" />
-            Add group
-          </Button>
+          <Tooltip>
+            <TooltipTrigger as-child>
+              <Button size="sm" variant="outline" class="w-8 font-mono text-xs has-[>svg]:px-0 @md:w-auto @md:has-[>svg]:px-2.5" aria-label="Add destination groups" @click="resetGroupForm(); loadAvailableGroups(); groupOpen = true">
+                <Layers class="size-4" aria-hidden="true" />
+                <span class="sr-only @md:not-sr-only">Add group</span>
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>Add destination groups</TooltipContent>
+          </Tooltip>
           <DialogContent>
             <DialogHeader>
               <DialogTitle>Add destination groups</DialogTitle>
@@ -1100,10 +1119,11 @@ function groupMeta(g: VmGroup) {
             </form>
           </DialogContent>
         </Dialog>
+        </div>
         <Button
           variant="outline"
           size="sm"
-          class="font-mono text-xs"
+          class="col-start-2 row-start-1 w-8 justify-self-end font-mono text-xs has-[>svg]:px-0 @md:w-auto @md:has-[>svg]:px-2.5 @3xl:col-start-3"
           :disabled="targetsRefreshing"
           aria-label="Refresh allowed and denied destinations"
           @click="refreshAll"
@@ -1111,10 +1131,9 @@ function groupMeta(g: VmGroup) {
           <RefreshCw :class="['size-4', targetsRefreshing && 'animate-spin']" aria-hidden="true" />
           <span class="sr-only @md:not-sr-only">Refresh</span>
         </Button>
-        </div>
 
         <Dialog v-model:open="addOpen" @update:open="(v: boolean) => !v && resetTargetForm()">
-          <Button size="sm" class="col-start-2 row-start-1 font-mono text-xs @3xl:col-start-3" @click="resetTargetForm(); addOpen = true">
+          <Button size="sm" class="col-start-2 row-start-2 justify-self-end font-mono text-xs @3xl:col-start-4 @3xl:row-start-1" @click="resetTargetForm(); addOpen = true">
             <Plus class="size-4" aria-hidden="true" />
             Add
           </Button>
@@ -1327,17 +1346,17 @@ function groupMeta(g: VmGroup) {
       </DataTable>
 
       <ul class="divide-y divide-border border-t border-border @3xl:hidden" aria-label="Allowed destinations">
-        <li v-if="!targets.length && !vmGroups.length" class="px-4 py-6 text-center text-sm text-muted-foreground">
+        <li v-if="!targets.length && !vmGroups.length" class="px-3 py-6 @md:px-4 text-center text-sm text-muted-foreground">
           No destinations recorded.
         </li>
-        <li v-for="g in vmGroups" :key="g.id" class="px-4 py-3">
+        <li v-for="g in vmGroups" :key="g.id" class="px-3 py-3 @md:px-4">
           <div class="flex items-start justify-between gap-2">
             <div class="min-w-0 pt-1.5">
-              <span class="inline-flex items-center gap-1.5 font-mono text-sm font-semibold break-all">
+              <span class="inline-flex items-center gap-1.5 font-mono text-sm font-semibold [overflow-wrap:anywhere]">
                 <Layers class="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
                 {{ g.name }}
               </span>
-              <p class="mt-1 font-mono text-xs break-all text-muted-foreground">
+              <p class="mt-1 font-mono text-xs [overflow-wrap:anywhere] text-muted-foreground">
                 {{ g.entries.map(e => e.destination).join(', ') || 'empty group' }}
               </p>
             </div>
@@ -1352,9 +1371,9 @@ function groupMeta(g: VmGroup) {
           <p v-if="g.description" class="mt-1 text-xs text-muted-foreground">{{ g.description }}</p>
           <HostList :hosts="groupHosts(g)" :hidden="hiddenGroupHostCount(g)" :row-id="g.id" />
         </li>
-        <li v-for="t in targets" :key="t.id" class="px-4 py-3">
+        <li v-for="t in targets" :key="t.id" class="px-3 py-3 @md:px-4">
           <div class="flex items-start justify-between gap-2">
-            <Hostname :name="t.destination" class="block min-w-0 pt-1.5 font-mono text-sm break-all" />
+            <Hostname :name="t.destination" class="block min-w-0 pt-1.5 font-mono text-sm [overflow-wrap:anywhere]" />
             <TargetActions :t="t" />
           </div>
           <p class="mt-0.5 font-mono text-[11px] text-muted-foreground">
@@ -1370,11 +1389,11 @@ function groupMeta(g: VmGroup) {
     </section>
 
     <section aria-labelledby="denied-heading" class="rounded-lg border border-border">
-      <div class="flex flex-col gap-3 p-4 @3xl:flex-row @3xl:items-center @3xl:justify-between">
+      <div class="flex flex-wrap items-center justify-between gap-3 p-3 @md:p-4">
         <h2 id="denied-heading" class="text-sm font-semibold">Denied destinations</h2>
         <div class="flex items-center gap-2">
           <Select v-model="deniedSeconds" @update:model-value="refreshDenied">
-            <SelectTrigger id="denied-window" size="sm" class="min-w-0 flex-1 font-mono text-xs @3xl:w-40 @3xl:flex-none" aria-label="Time window">
+            <SelectTrigger id="denied-window" size="sm" class="w-36 font-mono text-xs @3xl:w-40" aria-label="Time window">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -1386,7 +1405,7 @@ function groupMeta(g: VmGroup) {
           <Button
             variant="outline"
             size="sm"
-            class="font-mono text-xs"
+            class="w-8 font-mono text-xs has-[>svg]:px-0 @md:w-auto @md:has-[>svg]:px-2.5"
             :disabled="deniedRefreshing"
             aria-label="Refresh allowed and denied destinations"
             @click="refreshAll"
@@ -1460,18 +1479,18 @@ function groupMeta(g: VmGroup) {
         </DataTable>
 
         <ul class="divide-y divide-border border-t border-border @3xl:hidden" aria-label="Denied destinations" aria-live="polite">
-          <li v-if="!denied.length" class="px-4 py-6 text-center text-sm text-muted-foreground">
+          <li v-if="!denied.length" class="px-3 py-6 @md:px-4 text-center text-sm text-muted-foreground">
             Nothing has been denied.
           </li>
           <li
             v-for="d in deniedSorted"
             :key="deniedKey(d)"
-            class="flex items-start justify-between gap-2 px-4 py-3"
+            class="flex items-start justify-between gap-2 px-3 py-3 @md:px-4"
             :class="alreadyAllowed.has(d) && 'bg-primary/10'"
           >
             <div class="min-w-0 pt-1">
-              <Hostname :name="deniedDestination(d)" class="block font-mono text-sm break-all" />
-              <p class="mt-0.5 font-mono text-[11px] break-all text-muted-foreground">
+              <Hostname :name="deniedDestination(d)" class="block font-mono text-sm [overflow-wrap:anywhere]" />
+              <p class="mt-0.5 font-mono text-[11px] [overflow-wrap:anywhere] text-muted-foreground">
                 <span v-if="d.domain && d.address">{{ d.address }} · </span>
                 <span class="tabular-nums">{{ d.attempts }} {{ d.attempts === 1 ? 'attempt' : 'attempts' }}</span>
                 <template v-if="alreadyAllowed.has(d)">

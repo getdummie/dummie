@@ -16,7 +16,7 @@ defineProps<{ panel: PanelType, vmId: string, active: boolean }>()
   <WorkspaceDesktop v-else-if="panel === 'desktop'" :vm-id="vmId" />
   <WorkspaceMetrics v-else-if="panel === 'metrics'" :active="active" />
   <WorkspaceFiles v-else-if="panel === 'files'" :active="active" />
-  <div v-else-if="panel === 'network'" class="min-h-0 flex-1 overflow-y-auto p-4">
+  <div v-else-if="panel === 'network'" class="min-h-0 flex-1 overflow-y-auto p-2">
     <VmDestinations :vm-id="vmId" />
   </div>
 </template>
