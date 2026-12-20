@@ -51,7 +51,7 @@ const groups = computed(() => {
           standing it up, how the pieces fit together, and the concepts the API
           is built around.
         </p>
-        <div class="mt-8">
+        <div v-if="consoleUrl" class="console-only mt-8">
           <a
             :href="`${consoleUrl}/docs`"
             class="inline-flex items-center gap-2 font-mono text-sm text-primary-text underline-offset-4 hover:underline"

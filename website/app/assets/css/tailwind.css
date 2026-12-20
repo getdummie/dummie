@@ -529,3 +529,8 @@
     transform: translateY(0.5rem) translateX(0.5rem);
   }
 }
+
+html:not(:has(meta[name="console"][content="off"])) .console-off,
+html:has(meta[name="console"][content="off"]) .console-only {
+  display: none !important;
+}

@@ -111,7 +111,7 @@ const toc = computed(() => page.value?.body?.toc?.links ?? [])
             Mint a token under Settings and point the script at your own host.
           </p>
         </div>
-        <Button as-child size="lg" class="font-mono text-sm">
+        <Button v-if="consoleUrl" as-child size="lg" class="console-only font-mono text-sm">
           <a :href="`${consoleUrl}/dashboard`">Open dashboard <ArrowRight class="size-4" aria-hidden="true" /></a>
         </Button>
       </div>

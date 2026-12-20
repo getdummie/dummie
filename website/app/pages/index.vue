@@ -128,7 +128,8 @@ const chapters = [
               <h1 id="hero-h" class="rise" style="animation-delay:.06s"><span class="nowrap">A smarter way</span><span class="soft">to work</span></h1>
               <div class="ctas rise" style="animation-delay:.18s">
                 <div class="row">
-                  <a class="btn btn-primary" :href="`${consoleUrl}/signin`">Boot a machine <span class="arr" aria-hidden="true">→</span></a>
+                  <a v-if="consoleUrl" class="btn btn-primary console-only" :href="`${consoleUrl}/signin`">Boot a machine <span class="arr" aria-hidden="true">→</span></a>
+                  <a class="btn btn-primary" :class="{ 'console-off': consoleUrl }" href="https://github.com/getdummie/dummie" target="_blank" rel="noopener noreferrer">Boot a machine <span class="arr" aria-hidden="true">→</span><span class="sr-only"> (opens in a new tab)</span></a>
                   <a class="btn btn-outline" href="#usecases">What it's for</a>
                 </div>
                 <NuxtLink class="techlink" to="/architecture"><span aria-hidden="true">&gt;_</span> Talk tech to me</NuxtLink>
@@ -434,7 +435,8 @@ const chapters = [
           <div id="cta-slot" class="cta-slot" aria-hidden="true" />
           <h2 id="cta-h">Try now<b>.</b></h2>
           <div class="row">
-            <a class="btn btn-primary" :href="`${consoleUrl}/signin`">Open the console <span class="arr" aria-hidden="true">→</span></a>
+            <a v-if="consoleUrl" class="btn btn-primary console-only" :href="`${consoleUrl}/signin`">Open the console <span class="arr" aria-hidden="true">→</span></a>
+            <a class="btn btn-primary" :class="{ 'console-off': consoleUrl }" href="https://github.com/getdummie/dummie" target="_blank" rel="noopener noreferrer">Get the source <span class="arr" aria-hidden="true">→</span><span class="sr-only"> (opens in a new tab)</span></a>
             <NuxtLink class="techlink" to="/architecture"><span aria-hidden="true">&gt;_</span> Talk tech to me</NuxtLink>
           </div>
           <p class="idle">my-app · idle · ready when you are</p>

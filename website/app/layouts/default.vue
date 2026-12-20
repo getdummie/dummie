@@ -18,7 +18,7 @@ const { consoleUrl } = useRuntimeConfig().public
         </NuxtLink>
 
         <nav aria-label="Account and preferences" class="ml-auto flex items-center gap-1.5">
-          <Button as-child variant="default" size="sm" class="font-mono text-xs">
+          <Button v-if="consoleUrl" as-child variant="default" size="sm" class="console-only font-mono text-xs">
             <a :href="`${consoleUrl}/signin`">Sign in</a>
           </Button>
           <Button as-child variant="ghost" size="sm" class="font-mono text-xs text-muted-foreground hover:text-foreground">

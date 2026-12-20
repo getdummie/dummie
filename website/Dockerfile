@@ -36,8 +36,6 @@ COPY --chmod=0755 docker-entrypoint.d/20-cf-analytics.sh /docker-entrypoint.d/20
 COPY --from=build /web/.output/public /srv
 COPY --from=og /og.png /srv/og.png
 
-ENV CONSOLE_URL=http://localhost:1323
-
 EXPOSE 8080
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \

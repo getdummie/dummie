@@ -2,10 +2,21 @@
 set -eu
 
 SENTINEL="https://console-url.invalid"
+MARKER='<meta name="console" content="off">'
 
-: "${CONSOLE_URL:?CONSOLE_URL is not set}"
+url="${CONSOLE_URL:-}"
+url="${url%/}"
 
-url="${CONSOLE_URL%/}"
+if [ -z "$url" ]; then
+  find /srv -type f -name '*.html' ! -exec grep -q 'name="console"' {} \; \
+    -exec sed -i "s|<head>|<head>${MARKER}|" {} +
+  find /srv -type f \( -name '*.md' -o -name '*.txt' \) \
+    -exec sed -i -e "\|${SENTINEL}|d" -e '\|/.well-known/api-catalog|d' {} +
+  rm -f /srv/.well-known/api-catalog
+  sed -i 's|, </.well-known/api-catalog>; rel="api-catalog"||' /etc/nginx/conf.d/default.conf
+  echo "10-console-url.sh: CONSOLE_URL not set, console links hidden"
+  exit 0
+fi
 
 find /srv -type f \( -name '*.html' -o -name '*.js' -o -name '*.json' -o -name '*.md' -o -name '*.txt' -o -name 'api-catalog' \) \
   -exec sed -i "s|${SENTINEL}|${url}|g" {} +

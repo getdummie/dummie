@@ -36,9 +36,8 @@ hyperlinks built from `runtimeConfig.public.consoleUrl`, so hovering one shows
 where it actually goes. They are plain `<a href>` rather than `<NuxtLink>`
 because they leave this origin.
 
-Locally the default (`http://localhost:1323`) is usually right. Override it with
-`CONSOLE_URL` — the same name in `.env`, at build time, and in the container. A
-trailing slash is stripped, so both forms work:
+Set it with `CONSOLE_URL` — the same name in `.env`, at build time, and in the
+container. A trailing slash is stripped, so both forms work:
 
 ```sh
 CONSOLE_URL=https://console.example.com bun run generate
@@ -62,6 +61,14 @@ agree or Vue reports a mismatch. It also covers the agent-facing files in
 `public/` (`llms.txt`, `*.md`, `.well-known/api-catalog`), which use the same
 sentinel. It also means the container writes to `/srv` on
 boot, so it cannot run with a read-only root filesystem.
+
+Without `CONSOLE_URL` the site runs without a console: "Sign in", "Open
+dashboard" and "API reference" are hidden, and "Boot a machine" points at the
+GitHub repository instead. A build leaves those links out; the image, built
+against the sentinel, has the entrypoint add `<meta name="console" content="off">`
+to every page, which `tailwind.css` keys on to hide `.console-only` and show
+`.console-off`. It also drops the console lines from the agent-facing files and
+removes `.well-known/api-catalog`.
 
 The sentinel is an absolute URL rather than a bare token on purpose: the
 prerender crawler treats a schemeless value as a same-origin path and fails
