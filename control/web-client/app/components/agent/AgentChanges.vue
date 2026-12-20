@@ -13,6 +13,8 @@ const props = defineProps<{
   writeFile: (cwd: string, path: string, content: string, hash: string, force?: boolean) => Promise<string>
   // In a sheet, whose close button sits over the header's right end.
   inSheet?: boolean
+  // Only the diff, for a panel that lists the files itself.
+  changesOnly?: boolean
 }>()
 // A file picked in the tree opens in the center panel, not here.
 const emit = defineEmits<{ gitInit: [], edited: [path: string], openFile: [file: { cwd: string, path: string }] }>()
@@ -152,7 +154,7 @@ function expandChanged() {
 
 function renderTree() {
   const paths = props.diff?.tree ?? []
-  if (!treeHost.value) return
+  if (!treeHost.value || props.changesOnly) return
   if (!tree) {
     tree = new FileTree({
       paths,
@@ -203,8 +205,8 @@ onBeforeUnmount(() => {
 
 <template>
   <section class="agent-changes flex size-full min-h-0 flex-col" aria-label="changes">
-    <header class="flex flex-wrap items-center gap-2 border-b border-border px-3 py-2" :class="inSheet && 'pr-12'">
-      <Tabs v-model="tab">
+    <header v-if="!changesOnly || files.length || diff?.branch" class="flex flex-wrap items-center gap-2 border-b border-border px-3 py-2" :class="inSheet && 'pr-12'">
+      <Tabs v-if="!changesOnly" v-model="tab">
         <TabsList class="h-7">
           <TabsTrigger value="changes" class="h-6 font-mono text-xs">diff · {{ files.length }}</TabsTrigger>
           <TabsTrigger value="files" class="h-6 font-mono text-xs">files</TabsTrigger>

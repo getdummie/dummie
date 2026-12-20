@@ -2,7 +2,7 @@
 import AgentFileEditor from '@/components/agent/AgentFileEditor.vue'
 import AgentMediaViewer from '@/components/agent/AgentMediaViewer.vue'
 
-defineProps<{ hint: string }>()
+defineProps<{ hint?: string }>()
 const ws = useInjectedAgentWorkspace()
 </script>
 
@@ -29,6 +29,6 @@ const ws = useInjectedAgentWorkspace()
       @close="ws.openedFile = null"
       @saved="ws.onEdited"
     />
-    <p v-else class="p-4 font-mono text-xs text-muted-foreground">{{ hint }}</p>
+    <p v-else-if="hint" class="p-4 font-mono text-xs text-muted-foreground">{{ hint }}</p>
   </div>
 </template>

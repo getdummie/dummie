@@ -1,9 +1,9 @@
-import { Activity, ArrowLeftRight, Bot, FileCode, FileDiff, Globe, Monitor, SquareTerminal } from '@lucide/vue'
+import { Activity, Bot, FolderOpen, Globe, Monitor, SquareTerminal } from '@lucide/vue'
 
 export const GRID_COLS = 24
 export const GRID_ROWS = 24
 
-export type PanelType = 'chat' | 'console' | 'files' | 'transfer' | 'network' | 'diff' | 'desktop' | 'metrics'
+export type PanelType = 'chat' | 'console' | 'files' | 'network' | 'desktop' | 'metrics'
 
 export interface GridItem {
   panel: PanelType
@@ -25,10 +25,8 @@ export interface WorkspaceLayout {
 export const panels: Record<PanelType, { label: string, icon: typeof Bot }> = {
   chat: { label: 'chat', icon: Bot },
   console: { label: 'console', icon: SquareTerminal },
-  files: { label: 'files', icon: FileCode },
-  transfer: { label: 'transfer', icon: ArrowLeftRight },
+  files: { label: 'files', icon: FolderOpen },
   network: { label: 'network', icon: Globe },
-  diff: { label: 'diff', icon: FileDiff },
   desktop: { label: 'desktop', icon: Monitor },
   metrics: { label: 'metrics', icon: Activity },
 }

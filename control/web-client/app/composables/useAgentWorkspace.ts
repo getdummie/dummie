@@ -93,8 +93,18 @@ export function useAgentWorkspace(vmId: () => string, reveal: (view: AgentView) 
     effort.value = preferredEfforts.value[name] ?? ''
   }
 
+  // Set by the files panel: the directory it browses wins, so its diff stays on what is shown.
+  const browsedCwd = ref('')
+
   function watchCwd(cwd: string) {
-    if (cwd) sock.watch(cwd)
+    const target = browsedCwd.value || cwd
+    if (target) sock.watch(target)
+  }
+
+  function browseCwd(cwd: string) {
+    if (!cwd || cwd === browsedCwd.value) return
+    browsedCwd.value = cwd
+    sock.watch(cwd)
   }
 
   function openFile(file: { cwd: string, path: string }) {
@@ -246,9 +256,9 @@ export function useAgentWorkspace(vmId: () => string, reveal: (view: AgentView) 
     }
   }
 
-  async function gitInit() {
+  async function gitInit(cwd?: string) {
     try {
-      await sock.request({ t: 'git_init', cwd: activeCwd.value || newCwd.value })
+      await sock.request({ t: 'git_init', cwd: cwd || activeCwd.value || newCwd.value })
     }
     catch (e) {
       actionError.value = e instanceof Error ? e.message : 'git init failed'
@@ -341,6 +351,7 @@ export function useAgentWorkspace(vmId: () => string, reveal: (view: AgentView) 
     setModel,
     setEffort,
     gitInit,
+    browseCwd,
     createCwd,
     renameSession,
     onEdited,

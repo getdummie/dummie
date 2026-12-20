@@ -24,9 +24,12 @@ const (
 )
 
 var workspacePanels = map[string]bool{
-	"chat": true, "console": true, "files": true, "transfer": true,
-	"network": true, "diff": true, "desktop": true, "metrics": true,
+	"chat": true, "console": true, "files": true,
+	"network": true, "desktop": true, "metrics": true,
 }
+
+// Panels merged into files. A saved layout keeps the largest of them as files.
+var mergedIntoFiles = map[string]bool{"files": true, "transfer": true, "diff": true}
 
 type workspaceItem struct {
 	Panel string `json:"panel"`
@@ -58,7 +61,7 @@ var defaultWorkspaceLayout = workspaceLayoutDTO{
 	Builtin: true,
 	Layout: workspaceGrid{Items: []workspaceItem{
 		{Panel: "chat", X: 0, Y: 0, W: 16, H: 24},
-		{Panel: "diff", X: 16, Y: 0, W: 8, H: 24},
+		{Panel: "files", X: 16, Y: 0, W: 8, H: 24},
 	}},
 }
 
@@ -75,8 +78,18 @@ func toWorkspaceLayoutDTO(w db.WorkspaceLayout) workspaceLayoutDTO {
 	var grid workspaceGrid
 	_ = json.Unmarshal(w.Layout, &grid)
 	items := []workspaceItem{}
+	files := -1
 	for _, it := range grid.Items {
-		if workspacePanels[it.Panel] {
+		switch {
+		case mergedIntoFiles[it.Panel]:
+			it.Panel = "files"
+			if files < 0 {
+				files = len(items)
+				items = append(items, it)
+			} else if it.W*it.H > items[files].W*items[files].H {
+				items[files] = it
+			}
+		case workspacePanels[it.Panel]:
 			items = append(items, it)
 		}
 	}

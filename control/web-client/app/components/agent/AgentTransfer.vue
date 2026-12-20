@@ -15,7 +15,12 @@ const props = defineProps<{
   upload: (file: File, onProgress?: (fraction: number) => void, opts?: { dest?: string, overwrite?: boolean }) => Promise<string>
   readRaw: (cwd: string, path: string, type: string, onProgress?: (fraction: number) => void, download?: boolean) => Promise<Blob>
   remove: (path: string) => Promise<void>
+  // The full path of the file shown next to the list, if any.
+  selected?: string
+  // Where the path bar goes when it should span more than the list, e.g. "#id".
+  toolbarTo?: string
 }>()
+const emit = defineEmits<{ navigated: [dir: string], openFile: [file: { cwd: string, path: string }] }>()
 
 interface Transfer {
   id: number
@@ -63,6 +68,7 @@ async function open(path: string) {
     dir.value = res.path
     pathInput.value = res.path
     entries.value = res.entries
+    emit('navigated', res.path)
   }
   catch (e) {
     listError.value = tooOld(e) ? upgradeHint : e instanceof Error ? e.message : 'Could not list the directory'
@@ -231,21 +237,22 @@ onBeforeUnmount(() => window.removeEventListener('paste', onPaste))
     @dragleave="onDragLeave"
     @drop.prevent="onDrop"
   >
-    <form class="flex flex-wrap items-center gap-2 border-b border-border px-3 py-2" @submit.prevent="open(pathInput)">
-      <Button type="button" variant="ghost" size="icon" class="size-7 shrink-0" aria-label="parent directory" :disabled="!dir || dir === '/'" @click="up">
-        <ArrowUp class="size-4" aria-hidden="true" />
-      </Button>
-      <Label for="transfer-path" class="sr-only">Directory</Label>
-      <Input id="transfer-path" v-model="pathInput" class="h-7 min-w-0 flex-1 font-mono text-xs" spellcheck="false" placeholder="~/app" />
-      <Button type="button" variant="ghost" size="icon" class="size-7 shrink-0" aria-label="refresh" :disabled="loading || !connected" @click="open(dir || pathInput)">
-        <RefreshCw class="size-4" :class="loading && 'animate-spin'" aria-hidden="true" />
-      </Button>
-      <Button type="button" size="sm" class="h-7 shrink-0 font-mono text-xs" :disabled="!dir || !connected" @click="fileInput?.click()">
-        <Upload class="size-3.5" aria-hidden="true" />
-        Upload
-      </Button>
-      <input ref="fileInput" type="file" multiple class="hidden" @change="onPick">
-    </form>
+    <Teleport defer :to="toolbarTo || 'body'" :disabled="!toolbarTo">
+      <form class="flex flex-wrap items-center gap-2 border-b border-border px-3 py-2" @submit.prevent="open(pathInput)">
+        <Button type="button" variant="ghost" size="icon" class="size-7 shrink-0" aria-label="parent directory" :disabled="!dir || dir === '/'" @click="up">
+          <ArrowUp class="size-4" aria-hidden="true" />
+        </Button>
+        <Label for="transfer-path" class="sr-only">Directory</Label>
+        <Input id="transfer-path" v-model="pathInput" class="h-7 min-w-0 flex-1 font-mono text-xs" spellcheck="false" placeholder="~/app" />
+        <Button type="button" variant="ghost" size="icon" class="size-7 shrink-0" aria-label="refresh" :disabled="loading || !connected" @click="open(dir || pathInput)">
+          <RefreshCw class="size-4" :class="loading && 'animate-spin'" aria-hidden="true" />
+        </Button>
+        <Button type="button" variant="ghost" size="icon" class="size-7 shrink-0" :aria-label="`upload files to ${dir || 'this directory'}`" title="Upload" :disabled="!dir || !connected" @click="fileInput?.click()">
+          <Upload class="size-4" aria-hidden="true" />
+        </Button>
+        <input ref="fileInput" type="file" multiple class="hidden" @change="onPick">
+      </form>
+    </Teleport>
 
     <div class="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-border px-3 py-1.5 font-mono text-xs text-muted-foreground">
       <div class="flex items-center gap-2">
@@ -271,9 +278,18 @@ onBeforeUnmount(() => window.removeEventListener('paste', onPaste))
           <span class="truncate">{{ e.name }}/</span>
         </button>
         <template v-else>
-          <FileIcon class="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-          <span class="min-w-0 flex-1 truncate" :title="e.name">{{ e.name }}</span>
-          <span class="shrink-0 text-muted-foreground">{{ fmtBytes(e.size) }}</span>
+          <button
+            type="button"
+            class="flex min-w-0 flex-auto items-center gap-2 text-left focus-visible:outline-2 focus-visible:outline-ring"
+            :class="selected === join(dir, e.name) && 'font-semibold text-primary-text'"
+            :aria-current="selected === join(dir, e.name) ? 'true' : undefined"
+            :title="e.name"
+            @click="emit('openFile', { cwd: dir, path: e.name })"
+          >
+            <FileIcon class="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+            <span class="truncate">{{ e.name }}</span>
+          </button>
+          <span class="ml-auto min-w-0 shrink-[1000] truncate text-muted-foreground" :title="fmtBytes(e.size)">{{ fmtBytes(e.size) }}</span>
           <Button variant="ghost" size="icon" class="size-6 shrink-0" :aria-label="`download ${e.name}`" @click="download(e)">
             <Download class="size-3.5" aria-hidden="true" />
           </Button>
