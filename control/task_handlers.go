@@ -390,6 +390,19 @@ func handleCertRenew(ctx context.Context, r *taskRunner, t db.ScheduledTask) tas
 			}
 			started++
 		}
+
+		pulls, err := r.q.ListDomainsForS3Pull(ctx)
+		if err != nil {
+			return taskRetry(taskExpireRetry, "could not list the domains that pull from s3: %v", err)
+		}
+		for _, domain := range pulls {
+			if err := r.certs.Start(domain); err != nil {
+				log.Printf("not pulling %s from s3: %v", domain.TLD, err)
+				skipped++
+				continue
+			}
+			started++
+		}
 	}
 
 	custom, err := r.q.ListCustomDomainsDueForRenewal(ctx, certRenewBefore.Seconds())

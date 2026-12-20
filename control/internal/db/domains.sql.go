@@ -22,7 +22,7 @@ SET cert_object_key  = '',
     tls_enabled      = false,
     updated_at       = now()
 WHERE id = $1
-RETURNING id, tld, tls_enabled, cert_mode, acme_directory, acme_email, acme_credentials, acme_account_key, cert_object_key, key_object_key, cert_fingerprint, cert_not_after, cert_error, cert_issued_at, updated_at, edge_client_id
+RETURNING id, tld, tls_enabled, cert_mode, acme_directory, acme_email, acme_credentials, acme_account_key, cert_object_key, key_object_key, cert_fingerprint, cert_not_after, cert_error, cert_issued_at, updated_at, edge_client_id, s3_bucket, s3_region, s3_endpoint, s3_cert_object, s3_key_object, s3_auth, s3_role_arn
 `
 
 func (q *Queries) ClearDomainCert(ctx context.Context, id pgtype.UUID) (Domain, error) {
@@ -45,6 +45,13 @@ func (q *Queries) ClearDomainCert(ctx context.Context, id pgtype.UUID) (Domain, 
 		&i.CertIssuedAt,
 		&i.UpdatedAt,
 		&i.EdgeClientID,
+		&i.S3Bucket,
+		&i.S3Region,
+		&i.S3Endpoint,
+		&i.S3CertObject,
+		&i.S3KeyObject,
+		&i.S3Auth,
+		&i.S3RoleARN,
 	)
 	return i, err
 }
@@ -63,7 +70,7 @@ func (q *Queries) CountDomains(ctx context.Context) (int64, error) {
 const createDomain = `-- name: CreateDomain :one
 INSERT INTO domains (tld)
 VALUES ($1)
-RETURNING id, tld, tls_enabled, cert_mode, acme_directory, acme_email, acme_credentials, acme_account_key, cert_object_key, key_object_key, cert_fingerprint, cert_not_after, cert_error, cert_issued_at, updated_at, edge_client_id
+RETURNING id, tld, tls_enabled, cert_mode, acme_directory, acme_email, acme_credentials, acme_account_key, cert_object_key, key_object_key, cert_fingerprint, cert_not_after, cert_error, cert_issued_at, updated_at, edge_client_id, s3_bucket, s3_region, s3_endpoint, s3_cert_object, s3_key_object, s3_auth, s3_role_arn
 `
 
 func (q *Queries) CreateDomain(ctx context.Context, tld string) (Domain, error) {
@@ -86,6 +93,13 @@ func (q *Queries) CreateDomain(ctx context.Context, tld string) (Domain, error) 
 		&i.CertIssuedAt,
 		&i.UpdatedAt,
 		&i.EdgeClientID,
+		&i.S3Bucket,
+		&i.S3Region,
+		&i.S3Endpoint,
+		&i.S3CertObject,
+		&i.S3KeyObject,
+		&i.S3Auth,
+		&i.S3RoleARN,
 	)
 	return i, err
 }
@@ -101,7 +115,7 @@ func (q *Queries) DeleteDomain(ctx context.Context, id pgtype.UUID) error {
 }
 
 const getClientDomain = `-- name: GetClientDomain :one
-SELECT d.id, d.tld, d.tls_enabled, d.cert_mode, d.acme_directory, d.acme_email, d.acme_credentials, d.acme_account_key, d.cert_object_key, d.key_object_key, d.cert_fingerprint, d.cert_not_after, d.cert_error, d.cert_issued_at, d.updated_at, d.edge_client_id FROM domains d
+SELECT d.id, d.tld, d.tls_enabled, d.cert_mode, d.acme_directory, d.acme_email, d.acme_credentials, d.acme_account_key, d.cert_object_key, d.key_object_key, d.cert_fingerprint, d.cert_not_after, d.cert_error, d.cert_issued_at, d.updated_at, d.edge_client_id, d.s3_bucket, d.s3_region, d.s3_endpoint, d.s3_cert_object, d.s3_key_object, d.s3_auth, d.s3_role_arn FROM domains d
 JOIN clients c ON c.domain_id = d.id
 WHERE c.id = $1
 `
@@ -126,12 +140,19 @@ func (q *Queries) GetClientDomain(ctx context.Context, id pgtype.UUID) (Domain, 
 		&i.CertIssuedAt,
 		&i.UpdatedAt,
 		&i.EdgeClientID,
+		&i.S3Bucket,
+		&i.S3Region,
+		&i.S3Endpoint,
+		&i.S3CertObject,
+		&i.S3KeyObject,
+		&i.S3Auth,
+		&i.S3RoleARN,
 	)
 	return i, err
 }
 
 const getDomain = `-- name: GetDomain :one
-SELECT id, tld, tls_enabled, cert_mode, acme_directory, acme_email, acme_credentials, acme_account_key, cert_object_key, key_object_key, cert_fingerprint, cert_not_after, cert_error, cert_issued_at, updated_at, edge_client_id FROM domains
+SELECT id, tld, tls_enabled, cert_mode, acme_directory, acme_email, acme_credentials, acme_account_key, cert_object_key, key_object_key, cert_fingerprint, cert_not_after, cert_error, cert_issued_at, updated_at, edge_client_id, s3_bucket, s3_region, s3_endpoint, s3_cert_object, s3_key_object, s3_auth, s3_role_arn FROM domains
 WHERE id = $1
 `
 
@@ -155,12 +176,19 @@ func (q *Queries) GetDomain(ctx context.Context, id pgtype.UUID) (Domain, error)
 		&i.CertIssuedAt,
 		&i.UpdatedAt,
 		&i.EdgeClientID,
+		&i.S3Bucket,
+		&i.S3Region,
+		&i.S3Endpoint,
+		&i.S3CertObject,
+		&i.S3KeyObject,
+		&i.S3Auth,
+		&i.S3RoleARN,
 	)
 	return i, err
 }
 
 const getSoleDomain = `-- name: GetSoleDomain :one
-SELECT id, tld, tls_enabled, cert_mode, acme_directory, acme_email, acme_credentials, acme_account_key, cert_object_key, key_object_key, cert_fingerprint, cert_not_after, cert_error, cert_issued_at, updated_at, edge_client_id FROM domains
+SELECT id, tld, tls_enabled, cert_mode, acme_directory, acme_email, acme_credentials, acme_account_key, cert_object_key, key_object_key, cert_fingerprint, cert_not_after, cert_error, cert_issued_at, updated_at, edge_client_id, s3_bucket, s3_region, s3_endpoint, s3_cert_object, s3_key_object, s3_auth, s3_role_arn FROM domains
 WHERE (SELECT count(*) FROM domains) = 1
 `
 
@@ -184,6 +212,13 @@ func (q *Queries) GetSoleDomain(ctx context.Context) (Domain, error) {
 		&i.CertIssuedAt,
 		&i.UpdatedAt,
 		&i.EdgeClientID,
+		&i.S3Bucket,
+		&i.S3Region,
+		&i.S3Endpoint,
+		&i.S3CertObject,
+		&i.S3KeyObject,
+		&i.S3Auth,
+		&i.S3RoleARN,
 	)
 	return i, err
 }
@@ -214,7 +249,7 @@ func (q *Queries) ListClientIDsByDomain(ctx context.Context, domainID pgtype.UUI
 }
 
 const listDomains = `-- name: ListDomains :many
-SELECT id, tld, tls_enabled, cert_mode, acme_directory, acme_email, acme_credentials, acme_account_key, cert_object_key, key_object_key, cert_fingerprint, cert_not_after, cert_error, cert_issued_at, updated_at, edge_client_id FROM domains
+SELECT id, tld, tls_enabled, cert_mode, acme_directory, acme_email, acme_credentials, acme_account_key, cert_object_key, key_object_key, cert_fingerprint, cert_not_after, cert_error, cert_issued_at, updated_at, edge_client_id, s3_bucket, s3_region, s3_endpoint, s3_cert_object, s3_key_object, s3_auth, s3_role_arn FROM domains
 ORDER BY tld
 `
 
@@ -244,6 +279,13 @@ func (q *Queries) ListDomains(ctx context.Context) ([]Domain, error) {
 			&i.CertIssuedAt,
 			&i.UpdatedAt,
 			&i.EdgeClientID,
+			&i.S3Bucket,
+			&i.S3Region,
+			&i.S3Endpoint,
+			&i.S3CertObject,
+			&i.S3KeyObject,
+			&i.S3Auth,
+			&i.S3RoleARN,
 		); err != nil {
 			return nil, err
 		}
@@ -256,7 +298,7 @@ func (q *Queries) ListDomains(ctx context.Context) ([]Domain, error) {
 }
 
 const listDomainsDueForRenewal = `-- name: ListDomainsDueForRenewal :many
-SELECT id, tld, tls_enabled, cert_mode, acme_directory, acme_email, acme_credentials, acme_account_key, cert_object_key, key_object_key, cert_fingerprint, cert_not_after, cert_error, cert_issued_at, updated_at, edge_client_id FROM domains
+SELECT id, tld, tls_enabled, cert_mode, acme_directory, acme_email, acme_credentials, acme_account_key, cert_object_key, key_object_key, cert_fingerprint, cert_not_after, cert_error, cert_issued_at, updated_at, edge_client_id, s3_bucket, s3_region, s3_endpoint, s3_cert_object, s3_key_object, s3_auth, s3_role_arn FROM domains
 WHERE tls_enabled
   AND cert_mode = 'acme_cloudflare'
   AND acme_credentials <> ''
@@ -290,6 +332,64 @@ func (q *Queries) ListDomainsDueForRenewal(ctx context.Context, withinSeconds fl
 			&i.CertIssuedAt,
 			&i.UpdatedAt,
 			&i.EdgeClientID,
+			&i.S3Bucket,
+			&i.S3Region,
+			&i.S3Endpoint,
+			&i.S3CertObject,
+			&i.S3KeyObject,
+			&i.S3Auth,
+			&i.S3RoleARN,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listDomainsForS3Pull = `-- name: ListDomainsForS3Pull :many
+SELECT id, tld, tls_enabled, cert_mode, acme_directory, acme_email, acme_credentials, acme_account_key, cert_object_key, key_object_key, cert_fingerprint, cert_not_after, cert_error, cert_issued_at, updated_at, edge_client_id, s3_bucket, s3_region, s3_endpoint, s3_cert_object, s3_key_object, s3_auth, s3_role_arn FROM domains
+WHERE cert_mode = 's3_pull'
+  AND s3_bucket <> ''
+ORDER BY tld
+`
+
+func (q *Queries) ListDomainsForS3Pull(ctx context.Context) ([]Domain, error) {
+	rows, err := q.db.Query(ctx, listDomainsForS3Pull)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Domain
+	for rows.Next() {
+		var i Domain
+		if err := rows.Scan(
+			&i.ID,
+			&i.TLD,
+			&i.TlsEnabled,
+			&i.CertMode,
+			&i.AcmeDirectory,
+			&i.AcmeEmail,
+			&i.AcmeCredentials,
+			&i.AcmeAccountKey,
+			&i.CertObjectKey,
+			&i.KeyObjectKey,
+			&i.CertFingerprint,
+			&i.CertNotAfter,
+			&i.CertError,
+			&i.CertIssuedAt,
+			&i.UpdatedAt,
+			&i.EdgeClientID,
+			&i.S3Bucket,
+			&i.S3Region,
+			&i.S3Endpoint,
+			&i.S3CertObject,
+			&i.S3KeyObject,
+			&i.S3Auth,
+			&i.S3RoleARN,
 		); err != nil {
 			return nil, err
 		}
@@ -345,7 +445,7 @@ SET cert_object_key  = $2,
     cert_error       = '',
     updated_at       = now()
 WHERE id = $1
-RETURNING id, tld, tls_enabled, cert_mode, acme_directory, acme_email, acme_credentials, acme_account_key, cert_object_key, key_object_key, cert_fingerprint, cert_not_after, cert_error, cert_issued_at, updated_at, edge_client_id
+RETURNING id, tld, tls_enabled, cert_mode, acme_directory, acme_email, acme_credentials, acme_account_key, cert_object_key, key_object_key, cert_fingerprint, cert_not_after, cert_error, cert_issued_at, updated_at, edge_client_id, s3_bucket, s3_region, s3_endpoint, s3_cert_object, s3_key_object, s3_auth, s3_role_arn
 `
 
 type UpdateDomainCertParams struct {
@@ -382,6 +482,13 @@ func (q *Queries) UpdateDomainCert(ctx context.Context, arg UpdateDomainCertPara
 		&i.CertIssuedAt,
 		&i.UpdatedAt,
 		&i.EdgeClientID,
+		&i.S3Bucket,
+		&i.S3Region,
+		&i.S3Endpoint,
+		&i.S3CertObject,
+		&i.S3KeyObject,
+		&i.S3Auth,
+		&i.S3RoleARN,
 	)
 	return i, err
 }
@@ -393,9 +500,16 @@ SET tls_enabled      = $2,
     acme_directory   = $4,
     acme_email       = $5,
     acme_credentials = COALESCE(NULLIF($6::text, ''), acme_credentials),
+    s3_bucket        = $7,
+    s3_region        = $8,
+    s3_endpoint      = $9,
+    s3_cert_object   = $10,
+    s3_key_object    = $11,
+    s3_auth          = $12,
+    s3_role_arn      = $13,
     updated_at       = now()
 WHERE id = $1
-RETURNING id, tld, tls_enabled, cert_mode, acme_directory, acme_email, acme_credentials, acme_account_key, cert_object_key, key_object_key, cert_fingerprint, cert_not_after, cert_error, cert_issued_at, updated_at, edge_client_id
+RETURNING id, tld, tls_enabled, cert_mode, acme_directory, acme_email, acme_credentials, acme_account_key, cert_object_key, key_object_key, cert_fingerprint, cert_not_after, cert_error, cert_issued_at, updated_at, edge_client_id, s3_bucket, s3_region, s3_endpoint, s3_cert_object, s3_key_object, s3_auth, s3_role_arn
 `
 
 type UpdateDomainTLSParams struct {
@@ -405,6 +519,13 @@ type UpdateDomainTLSParams struct {
 	AcmeDirectory   string
 	AcmeEmail       string
 	AcmeCredentials string
+	S3Bucket        string
+	S3Region        string
+	S3Endpoint      string
+	S3CertObject    string
+	S3KeyObject     string
+	S3Auth          string
+	S3RoleARN       string
 }
 
 func (q *Queries) UpdateDomainTLS(ctx context.Context, arg UpdateDomainTLSParams) (Domain, error) {
@@ -415,6 +536,13 @@ func (q *Queries) UpdateDomainTLS(ctx context.Context, arg UpdateDomainTLSParams
 		arg.AcmeDirectory,
 		arg.AcmeEmail,
 		arg.AcmeCredentials,
+		arg.S3Bucket,
+		arg.S3Region,
+		arg.S3Endpoint,
+		arg.S3CertObject,
+		arg.S3KeyObject,
+		arg.S3Auth,
+		arg.S3RoleARN,
 	)
 	var i Domain
 	err := row.Scan(
@@ -434,6 +562,13 @@ func (q *Queries) UpdateDomainTLS(ctx context.Context, arg UpdateDomainTLSParams
 		&i.CertIssuedAt,
 		&i.UpdatedAt,
 		&i.EdgeClientID,
+		&i.S3Bucket,
+		&i.S3Region,
+		&i.S3Endpoint,
+		&i.S3CertObject,
+		&i.S3KeyObject,
+		&i.S3Auth,
+		&i.S3RoleARN,
 	)
 	return i, err
 }

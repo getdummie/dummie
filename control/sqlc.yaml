@@ -52,4 +52,5 @@ sql:
           proxy_target_url: "ProxyTargetURL"
           proxy_verify_tls: "ProxyVerifyTLS"
           snapshot_arn: "SnapshotARN"
+          s3_role_arn: "S3RoleARN"
           nfs_client: "NFSClient"

@@ -163,6 +163,13 @@ type Domain struct {
 	CertIssuedAt    pgtype.Timestamptz
 	UpdatedAt       pgtype.Timestamptz
 	EdgeClientID    pgtype.UUID
+	S3Bucket        string
+	S3Region        string
+	S3Endpoint      string
+	S3CertObject    string
+	S3KeyObject     string
+	S3Auth          string
+	S3RoleARN       string
 }
 
 type FsxDisk struct {

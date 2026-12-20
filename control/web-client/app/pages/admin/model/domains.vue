@@ -45,6 +45,17 @@ interface DnsRecord {
   value: string
 }
 
+interface S3Source {
+  bucket: string
+  region: string
+  endpoint: string
+  cert_object: string
+  key_object: string
+  auth: string
+  role_arn: string
+  credential_set: boolean
+}
+
 interface CertificateState {
   domain_id: string
   tld: string
@@ -53,6 +64,7 @@ interface CertificateState {
   acme_directory: string
   acme_email: string
   credential_set: boolean
+  s3: S3Source
   names: string[]
   fingerprint: string
   not_after?: string
@@ -194,6 +206,17 @@ const certError = ref<string | null>(null)
 const certPem = ref('')
 const keyPem = ref('')
 
+const s3AccessKeyId = ref('')
+const s3Secret = ref('')
+const s3SessionToken = ref('')
+
+function clearSecrets() {
+  credential.value = ''
+  s3AccessKeyId.value = ''
+  s3Secret.value = ''
+  s3SessionToken.value = ''
+}
+
 let poll: ReturnType<typeof setInterval> | null = null
 
 function stopPolling() {
@@ -230,7 +253,7 @@ async function fetchCert(id: string): Promise<CertificateState | null> {
 
 async function openCert(d: DomainRow) {
   certError.value = null
-  credential.value = ''
+  clearSecrets()
   certPem.value = ''
   keyPem.value = ''
   cert.value = null
@@ -243,7 +266,7 @@ function closeCert(open: boolean) {
   certOpen.value = open
   if (!open) {
     stopPolling()
-    credential.value = ''
+    clearSecrets()
     certPem.value = ''
     keyPem.value = ''
     cert.value = null
@@ -281,8 +304,14 @@ function saveSettings() {
       acme_directory: cert.value.acme_directory,
       acme_email: cert.value.acme_email,
       acme_credentials: credential.value,
+      s3: {
+        ...cert.value.s3,
+        access_key_id: s3AccessKeyId.value,
+        secret_access_key: s3Secret.value,
+        session_token: s3SessionToken.value,
+      },
     }),
-  }, () => { credential.value = '' })
+  }, clearSecrets)
 }
 
 function upload() {
@@ -334,7 +363,9 @@ function tlsVariant(d: DomainRow): 'default' | 'secondary' | 'destructive' | 'ou
   return d.tls_enabled ? 'default' : 'outline'
 }
 
-const isACME = computed(() => cert.value != null && cert.value.cert_mode !== 'upload')
+const isACME = computed(() => cert.value?.cert_mode === 'acme_manual' || cert.value?.cert_mode === 'acme_cloudflare')
+
+const s3AuthOptions = [{ id: 'keys', name: 'keys — access key id and secret' }]
 
 const pendingGroups = computed(() => {
   const byName = new Map<string, string[]>()
@@ -348,6 +379,7 @@ const certModes = [
   { value: 'upload', label: 'upload — I supply the certificate' },
   { value: 'acme_manual', label: 'acme_manual — guided, I create the DNS records' },
   { value: 'acme_cloudflare', label: 'acme_cloudflare — automatic, renews unattended' },
+  { value: 's3_pull', label: 's3_pull — pulled from a bucket daily' },
 ]
 
 const acmeDirectories = [
@@ -514,8 +546,9 @@ const acmeDirectories = [
                 </SelectContent>
               </Select>
               <p class="text-xs text-muted-foreground">
-                Only <span class="font-mono">acme_cloudflare</span> renews on its own. The other two
-                need someone present, so they are warned about as they approach expiry instead.
+                <span class="font-mono">acme_cloudflare</span> renews on its own and
+                <span class="font-mono">s3_pull</span> picks up whatever is in the bucket each day. The
+                other two need someone present, so they are warned about as they approach expiry instead.
               </p>
             </div>
 
@@ -559,6 +592,80 @@ const acmeDirectories = [
                 Leave blank to keep the stored one.
               </p>
             </div>
+
+            <template v-if="cert.cert_mode === 's3_pull'">
+              <div class="grid gap-4 sm:grid-cols-2">
+                <div class="space-y-2">
+                  <Label for="c-s3-bucket">Bucket</Label>
+                  <Input id="c-s3-bucket" v-model="cert.s3.bucket" placeholder="my-certs" autocomplete="off" spellcheck="false" />
+                </div>
+                <div class="space-y-2">
+                  <Label for="c-s3-region">Region</Label>
+                  <Input id="c-s3-region" v-model="cert.s3.region" placeholder="ap-south-1" autocomplete="off" spellcheck="false" />
+                </div>
+              </div>
+              <div class="space-y-2">
+                <Label for="c-s3-cert">Certificate chain object key</Label>
+                <Input id="c-s3-cert" v-model="cert.s3.cert_object" class="font-mono text-xs" :placeholder="`live/${cert.tld}/fullchain.pem`" autocomplete="off" spellcheck="false" />
+              </div>
+              <div class="space-y-2">
+                <Label for="c-s3-key">Private key object key</Label>
+                <Input id="c-s3-key" v-model="cert.s3.key_object" class="font-mono text-xs" :placeholder="`live/${cert.tld}/privkey.pem`" autocomplete="off" spellcheck="false" />
+              </div>
+              <div class="space-y-2">
+                <Label for="c-s3-endpoint">
+                  Endpoint <span class="ml-1 font-normal text-muted-foreground">· optional</span>
+                </Label>
+                <Input id="c-s3-endpoint" v-model="cert.s3.endpoint" placeholder="https://s3.example.com" autocomplete="off" spellcheck="false" />
+                <p class="text-xs text-muted-foreground">Only for S3-compatible stores. Leave blank for AWS.</p>
+              </div>
+              <div class="space-y-2">
+                <Label for="c-s3-auth">Credentials</Label>
+                <OptionCombobox
+                  id="c-s3-auth"
+                  :model-value="cert.s3.auth === 'keys' ? 'keys' : ''"
+                  :options="s3AuthOptions"
+                  default-label="iam — this server's role"
+                  search-placeholder="Search…"
+                  @update:model-value="v => { if (cert) cert.s3.auth = v || 'iam' }"
+                />
+              </div>
+              <div v-if="cert.s3.auth === 'keys'" class="space-y-4">
+                <p class="text-xs text-muted-foreground">
+                  Keys · {{ cert.s3.credential_set ? 'set' : 'not set' }}. Stored on this server only and
+                  never shown again. Leave blank to keep the stored ones.
+                </p>
+                <div class="grid gap-4 sm:grid-cols-2">
+                  <div class="space-y-2">
+                    <Label for="c-s3-akid">Access key id</Label>
+                    <Input id="c-s3-akid" v-model="s3AccessKeyId" autocomplete="off" spellcheck="false" :placeholder="cert.s3.credential_set ? '••••••••' : 'AKIA…'" />
+                  </div>
+                  <div class="space-y-2">
+                    <Label for="c-s3-secret">Secret access key</Label>
+                    <Input id="c-s3-secret" v-model="s3Secret" type="password" autocomplete="new-password" :placeholder="cert.s3.credential_set ? '••••••••' : ''" />
+                  </div>
+                </div>
+                <div class="space-y-2">
+                  <Label for="c-s3-token">
+                    Session token <span class="ml-1 font-normal text-muted-foreground">· optional</span>
+                  </Label>
+                  <Input id="c-s3-token" v-model="s3SessionToken" type="password" autocomplete="new-password" />
+                  <p class="text-xs text-muted-foreground">
+                    Session tokens expire, and the daily pull fails once this one does.
+                  </p>
+                </div>
+              </div>
+              <div class="space-y-2">
+                <Label for="c-s3-role">
+                  Role to assume <span class="ml-1 font-normal text-muted-foreground">· optional</span>
+                </Label>
+                <Input id="c-s3-role" v-model="cert.s3.role_arn" class="font-mono text-xs" placeholder="arn:aws:iam::123456789012:role/cert-reader" autocomplete="off" spellcheck="false" />
+                <p class="text-xs text-muted-foreground">
+                  Assumed with the credentials above, for example to read a bucket in another account.
+                  Needs only <span class="font-mono">s3:GetObject</span> on the two keys.
+                </p>
+              </div>
+            </template>
 
             <div class="flex items-start gap-3">
               <Switch
@@ -666,7 +773,8 @@ const acmeDirectories = [
             </div>
 
             <Button v-else class="font-mono text-xs" :disabled="certBusy" @click="issue">
-              {{ cert.fingerprint ? 'Renew now' : 'Request a certificate' }}
+              <template v-if="cert.cert_mode === 's3_pull'">Pull now</template>
+              <template v-else>{{ cert.fingerprint ? 'Renew now' : 'Request a certificate' }}</template>
             </Button>
           </div>
 

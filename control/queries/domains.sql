@@ -34,6 +34,13 @@ SET tls_enabled      = $2,
     acme_directory   = $4,
     acme_email       = $5,
     acme_credentials = COALESCE(NULLIF(sqlc.arg(acme_credentials)::text, ''), acme_credentials),
+    s3_bucket        = sqlc.arg(s3_bucket),
+    s3_region        = sqlc.arg(s3_region),
+    s3_endpoint      = sqlc.arg(s3_endpoint),
+    s3_cert_object   = sqlc.arg(s3_cert_object),
+    s3_key_object    = sqlc.arg(s3_key_object),
+    s3_auth          = sqlc.arg(s3_auth),
+    s3_role_arn      = sqlc.arg(s3_role_arn),
     updated_at       = now()
 WHERE id = $1
 RETURNING *;
@@ -86,3 +93,9 @@ ORDER BY cert_not_after NULLS FIRST;
 -- name: GetSoleDomain :one
 SELECT * FROM domains
 WHERE (SELECT count(*) FROM domains) = 1;
+
+-- name: ListDomainsForS3Pull :many
+SELECT * FROM domains
+WHERE cert_mode = 's3_pull'
+  AND s3_bucket <> ''
+ORDER BY tld;

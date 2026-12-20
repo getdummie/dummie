@@ -241,7 +241,7 @@ const setDomainEdge = `-- name: SetDomainEdge :one
 UPDATE domains
 SET edge_client_id = $2, updated_at = now()
 WHERE id = $1
-RETURNING id, tld, tls_enabled, cert_mode, acme_directory, acme_email, acme_credentials, acme_account_key, cert_object_key, key_object_key, cert_fingerprint, cert_not_after, cert_error, cert_issued_at, updated_at, edge_client_id
+RETURNING id, tld, tls_enabled, cert_mode, acme_directory, acme_email, acme_credentials, acme_account_key, cert_object_key, key_object_key, cert_fingerprint, cert_not_after, cert_error, cert_issued_at, updated_at, edge_client_id, s3_bucket, s3_region, s3_endpoint, s3_cert_object, s3_key_object, s3_auth, s3_role_arn
 `
 
 type SetDomainEdgeParams struct {
@@ -269,6 +269,13 @@ func (q *Queries) SetDomainEdge(ctx context.Context, arg SetDomainEdgeParams) (D
 		&i.CertIssuedAt,
 		&i.UpdatedAt,
 		&i.EdgeClientID,
+		&i.S3Bucket,
+		&i.S3Region,
+		&i.S3Endpoint,
+		&i.S3CertObject,
+		&i.S3KeyObject,
+		&i.S3Auth,
+		&i.S3RoleARN,
 	)
 	return i, err
 }

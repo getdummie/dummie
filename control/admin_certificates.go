@@ -22,6 +22,8 @@ type certificateDTO struct {
 	ACMEEmail     string `json:"acme_email"`
 	CredentialSet bool   `json:"credential_set"`
 
+	S3 s3SourceDTO `json:"s3"`
+
 	Names []string `json:"names"`
 
 	Fingerprint string `json:"fingerprint"`
@@ -44,6 +46,7 @@ func (h *AdminHandler) certificateDTO(d db.Domain) certificateDTO {
 		ACMEDirectory: d.AcmeDirectory,
 		ACMEEmail:     d.AcmeEmail,
 		CredentialSet: d.AcmeCredentials != "",
+		S3:            toS3SourceDTO(d),
 		Names:         certificateNames(d.TLD),
 		Fingerprint:   d.CertFingerprint,
 		Error:         d.CertError,
@@ -78,6 +81,8 @@ type updateTLSReq struct {
 	ACMEDirectory   string `json:"acme_directory"`
 	ACMEEmail       string `json:"acme_email"`
 	ACMECredentials string `json:"acme_credentials"`
+
+	S3 s3SourceReq `json:"s3"`
 }
 
 func (h *AdminHandler) UpdateTLS(c *echo.Context) error {
@@ -98,21 +103,44 @@ func (h *AdminHandler) UpdateTLS(c *echo.Context) error {
 		return echo.NewHTTPError(http.StatusBadRequest, "the directory must be staging or production")
 	}
 	email := strings.TrimSpace(req.ACMEEmail)
-	if req.CertMode != certModeUpload && email == "" {
+	if isACMEMode(req.CertMode) && email == "" {
 		return echo.NewHTTPError(http.StatusBadRequest, "an account email is required to ask a ca for a certificate")
 	}
 	if req.Enabled && domain.CertObjectKey == "" {
 		return echo.NewHTTPError(http.StatusBadRequest, "this domain has no certificate yet, so tls cannot be turned on")
 	}
 
-	updated, err := h.q.UpdateDomainTLS(c.Request().Context(), db.UpdateDomainTLSParams{
+	params := db.UpdateDomainTLSParams{
 		ID:              domain.ID,
 		TlsEnabled:      req.Enabled,
 		CertMode:        req.CertMode,
 		AcmeDirectory:   directory,
 		AcmeEmail:       email,
 		AcmeCredentials: strings.TrimSpace(req.ACMECredentials),
-	})
+		S3Bucket:        domain.S3Bucket,
+		S3Region:        domain.S3Region,
+		S3Endpoint:      domain.S3Endpoint,
+		S3CertObject:    domain.S3CertObject,
+		S3KeyObject:     domain.S3KeyObject,
+		S3Auth:          domain.S3Auth,
+		S3RoleARN:       domain.S3RoleARN,
+	}
+	if req.CertMode == certModeS3Pull {
+		src, creds, err := normalizeS3Source(req.S3, domain.AcmeCredentials)
+		if err != nil {
+			return echo.NewHTTPError(http.StatusBadRequest, err.Error())
+		}
+		params.AcmeCredentials = creds
+		params.S3Bucket = src.Bucket
+		params.S3Region = src.Region
+		params.S3Endpoint = src.Endpoint
+		params.S3CertObject = src.CertObject
+		params.S3KeyObject = src.KeyObject
+		params.S3Auth = src.Auth
+		params.S3RoleARN = src.RoleARN
+	}
+
+	updated, err := h.q.UpdateDomainTLS(c.Request().Context(), params)
 	if err != nil {
 		return echo.NewHTTPError(http.StatusInternalServerError, "could not save the certificate settings")
 	}

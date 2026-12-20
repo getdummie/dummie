@@ -58,10 +58,14 @@ const certRenewBefore = 30 * 24 * time.Hour
 
 func validCertMode(s string) bool {
 	switch s {
-	case certModeUpload, certModeACMEManual, certModeACMECloudflare:
+	case certModeUpload, certModeACMEManual, certModeACMECloudflare, certModeS3Pull:
 		return true
 	}
 	return false
+}
+
+func isACMEMode(s string) bool {
+	return s == certModeACMEManual || s == certModeACMECloudflare
 }
 
 func directoryURL(s string) string {
@@ -223,6 +227,9 @@ func (ci *certIssuer) Start(domain db.Domain) error {
 func (ci *certIssuer) obtain(ctx context.Context, domain db.Domain, p *pendingOrder) error {
 	if ci.blobs == nil {
 		return errNoBlobStore
+	}
+	if domain.CertMode == certModeS3Pull {
+		return ci.pullS3(ctx, domain, p)
 	}
 	if strings.TrimSpace(domain.AcmeEmail) == "" {
 		return errors.New("an account email is required to ask a ca for a certificate")
