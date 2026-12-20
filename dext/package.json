@@ -1,6 +1,6 @@
 {
   "name": "dummie-extension",
-  "version": "0.0.63",
+  "version": "0.0.64",
   "private": true,
   "description": "Chat with the agent on your dummie VM from a browser side panel",
   "type": "module",
