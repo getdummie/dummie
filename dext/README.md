@@ -2,6 +2,8 @@
 
 A Chrome side panel (a sidebar in Firefox) that talks to the coding agent on one of your dummie VMs, with your browser as its context.
 
+Install it from the [Chrome Web Store](https://chromewebstore.google.com/detail/dummie/hkjebhpmjaibejnecbbeocgndmheofil) or [Firefox Add-ons](https://addons.mozilla.org/en-US/firefox/addon/dummie/).
+
 1. First run asks for the dummie URL (the console's address).
 2. Sign in with a password, or with SSO, which finishes in a new tab. In Firefox you can pick the container that tab opens in.
 3. Pick a VM, a harness (pi, claude, codex, opencode, gemini), a model and an effort, then chat.

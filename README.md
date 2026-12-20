@@ -18,6 +18,8 @@
   <a href="https://github.com/getdummie/dummie/releases/latest"><img src="https://img.shields.io/github/v/release/getdummie/dummie?style=flat-square" alt="Latest release"></a>
   <a href="https://hub.docker.com/r/codingcoffee/dummie-control"><img src="https://img.shields.io/docker/pulls/codingcoffee/dummie-control?style=flat-square" alt="Docker pulls"></a>
   <a href="control/go.mod"><img src="https://img.shields.io/github/go-mod/go-version/getdummie/dummie?filename=control%2Fgo.mod&style=flat-square" alt="Go version"></a>
+  <a href="https://chromewebstore.google.com/detail/dummie/hkjebhpmjaibejnecbbeocgndmheofil"><img src="https://img.shields.io/chrome-web-store/v/hkjebhpmjaibejnecbbeocgndmheofil?style=flat-square&label=chrome&color=48D597" alt="Chrome Web Store"></a>
+  <a href="https://addons.mozilla.org/en-US/firefox/addon/dummie/"><img src="https://img.shields.io/amo/v/dummie?style=flat-square&label=firefox&color=48D597" alt="Firefox Add-ons"></a>
   <a href="LICENSE"><img src="https://img.shields.io/github/license/getdummie/dummie?style=flat-square" alt="License"></a>
   <a href="https://github.com/getdummie/dummie/commits/main"><img src="https://img.shields.io/github/last-commit/getdummie/dummie?style=flat-square" alt="Last commit"></a>
 </p>
@@ -69,6 +71,10 @@
   images, and pick them per VM.
 - **Workspace layouts.** Arrange terminal, browser and chat panels on a grid,
   saved per VM.
+- **Browser extension.** Chat with the agent on a VM from a side panel, with
+  your open tabs as its context, and manage the VM's allowed destinations.
+
+  <a href="https://chromewebstore.google.com/detail/dummie/hkjebhpmjaibejnecbbeocgndmheofil"><img src="https://developer.chrome.com/static/docs/webstore/branding/image/mPGKYBIR2uCP0ApchDXE.png" alt="Available in the Chrome Web Store" height="48"></a> <a href="https://addons.mozilla.org/en-US/firefox/addon/dummie/"><img src="https://blog.mozilla.org/addons/files/2020/04/get-the-addon-fx-apr-2020.svg" alt="Get the add-on for Firefox" height="48"></a>
 - **SSO and audit.** OIDC sign-in, personal access tokens, and an audit log of
   admin and user actions.
 - **API first.** Everything the console does is a REST call under `/api/v1`,
