@@ -31,6 +31,8 @@
   <a href="SELF_HOSTING.md">Self-hosting</a>
 </p>
 
+<img alt="hero" src="https://github.com/user-attachments/assets/90ea3e73-4f99-49e5-a19f-a5b35d6a41a3" />
+
 ---
 
 ## Why dummie
@@ -79,6 +81,23 @@
   admin and user actions.
 - **API first.** Everything the console does is a REST call under `/api/v1`,
   with an OpenAPI spec and a generated Python SDK.
+
+## Screenshots
+
+<table>
+  <tr>
+    <td width="50%"><img alt="Default-deny egress" src="https://github.com/user-attachments/assets/ce18508c-7cdb-43fb-8356-ca0bb0b77e05" /><p align="center">Default-deny egress</p></td>
+    <td width="50%"><img alt="Keys never touch the VM" src="https://github.com/user-attachments/assets/431f2dc6-9c47-42b5-aa8f-1138a207c832" /><p align="center">Keys never touch the VM</p></td>
+  </tr>
+  <tr>
+    <td><img alt="Agents" src="https://github.com/user-attachments/assets/cfd0f5f2-d40a-4694-982a-455500ad36d6" /><p align="center">Agents</p></td>
+    <td><img alt="Desktop in the browser" src="https://github.com/user-attachments/assets/93411aa9-1d68-4363-b9d8-cefc10f730cc" /><p align="center">Desktop in the browser</p></td>
+  </tr>
+  <tr>
+    <td><img alt="Access" src="https://github.com/user-attachments/assets/0d44ae90-c183-4182-9440-9c0630437f0c" /><p align="center">Access</p></td>
+    <td><img alt="Custom kernels" src="https://github.com/user-attachments/assets/858b3959-af18-4536-8938-f438fb8f3ea5" /><p align="center">Custom kernels</p></td>
+  </tr>
+</table>
 
 ## Tech Stack
 
