@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, useId, watch } from 'vue'
-import { CircleCheck, FolderPlus, MousePointerClick, Plus, RotateCw } from '@lucide/vue'
+import { CircleCheck, ExternalLink, FolderPlus, MousePointerClick, Plus, RotateCw } from '@lucide/vue'
+import { browser } from 'wxt/browser'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -32,6 +33,10 @@ watch(c.error, (e) => {
   if (e && /session has ended/.test(e)) emit('expired')
 })
 onMounted(() => c.connect(settings.vmId))
+
+function openVm() {
+  void browser.tabs.create({ url: `${settings.base}/vms/${encodeURIComponent(settings.vmId)}` })
+}
 onBeforeUnmount(() => c.close())
 </script>
 
@@ -45,6 +50,17 @@ onBeforeUnmount(() => c.close())
       role="status"
       :aria-label="status[c.phase.value].label"
     />
+    <Button
+      variant="ghost"
+      size="icon"
+      class="size-8 shrink-0"
+      :disabled="!settings.vmId"
+      aria-label="Open the VM page"
+      title="Open the VM page"
+      @click="openVm"
+    >
+      <ExternalLink class="size-4" aria-hidden="true" />
+    </Button>
     <SessionPicker :sessions="c.sessions.value" :active="c.activeKey.value" :disabled="c.phase.value !== 'open'" @open="c.openSession" />
     <Button
       variant="ghost"
