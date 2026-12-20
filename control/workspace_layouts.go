@@ -60,8 +60,11 @@ var defaultWorkspaceLayout = workspaceLayoutDTO{
 	Name:    "default",
 	Builtin: true,
 	Layout: workspaceGrid{Items: []workspaceItem{
-		{Panel: "chat", X: 0, Y: 0, W: 16, H: 24},
-		{Panel: "files", X: 16, Y: 0, W: 8, H: 24},
+		{Panel: "metrics", X: 0, Y: 0, W: 4, H: 8},
+		{Panel: "network", X: 0, Y: 8, W: 4, H: 16},
+		{Panel: "chat", X: 4, Y: 0, W: 11, H: 17},
+		{Panel: "files", X: 15, Y: 0, W: 9, H: 17},
+		{Panel: "console", X: 4, Y: 17, W: 20, H: 7},
 	}},
 }
 
