@@ -29,7 +29,7 @@ const current = ref<WorkspaceLayout | null>(null)
 const layouts = ref<WorkspaceLayout[]>([])
 const shared = ref(false)
 const vmName = ref<string | null>(null)
-const locked = computed(() => shared.value || !!current.value?.builtin)
+const locked = computed(() => !!current.value?.builtin)
 const loadError = ref<string | null>(null)
 const items = computed(() => current.value?.layout.items ?? [])
 const ordered = computed(() => readingOrder(items.value))
@@ -39,7 +39,7 @@ const shownTab = computed(() => (items.value.some(i => i.panel === mobileTab.val
 
 function reveal(view: AgentView) {
   if (!items.value.some(i => i.panel === view)) {
-    toast(`The ${view} panel is not in this layout`, shared.value ? undefined : { action: { label: 'Add it', onClick: () => addPanelType(view) } })
+    toast(`The ${view} panel is not in this layout`, { action: { label: 'Add it', onClick: () => addPanelType(view) } })
     return
   }
   if (!wide.value) mobileTab.value = view
@@ -69,17 +69,23 @@ async function loadLayouts() {
   layouts.value = (await api<{ items: WorkspaceLayout[] }>('/workspace-layouts')).items
 }
 
+// A shared VM's layout is the owner's, so whoever it is shared with keeps their pick in this browser.
+const pickKey = computed(() => `workspace-layout:${id.value}`)
+
 async function load() {
   loadError.value = null
   try {
-    const [layout, vm] = await Promise.all([
-      api<WorkspaceLayout>(`/vms/${id.value}/workspace`),
-      api<{ shared: boolean, name?: string, vm_id: string }>(`/vms/${id.value}`),
-    ])
-    current.value = layout
+    const vm = await api<{ shared: boolean, name?: string, vm_id: string }>(`/vms/${id.value}`)
     shared.value = vm.shared
     vmName.value = vm.name || vm.vm_id
-    if (!shared.value) await loadLayouts()
+    await loadLayouts()
+    if (shared.value) {
+      const picked = localStorage.getItem(pickKey.value)
+      current.value = layouts.value.find(l => l.id === picked) ?? layouts.value.find(l => l.builtin) ?? null
+    }
+    else {
+      current.value = await api<WorkspaceLayout>(`/vms/${id.value}/workspace`)
+    }
   }
   catch (e) {
     loadError.value = e instanceof Error ? e.message : 'Could not load the workspace layout'
@@ -121,7 +127,6 @@ function setItems(next: GridItem[]) {
 onBeforeUnmount(() => void flush())
 
 function addPanelType(panel: PanelType) {
-  if (shared.value) return
   if (current.value?.builtin) {
     askName('duplicate')
     return
@@ -139,16 +144,25 @@ const addOpen = ref(false)
 const layoutOpen = ref(false)
 const busy = ref(false)
 
+async function applyLayout(l: WorkspaceLayout): Promise<WorkspaceLayout> {
+  if (!shared.value) {
+    return api<WorkspaceLayout>(`/vms/${id.value}/workspace`, {
+      method: 'PUT',
+      body: JSON.stringify({ layout_id: l.id }),
+    })
+  }
+  if (l.builtin) localStorage.removeItem(pickKey.value)
+  else localStorage.setItem(pickKey.value, l.id)
+  return l
+}
+
 async function pickLayout(l: WorkspaceLayout) {
   layoutOpen.value = false
   if (l.id === current.value?.id) return
   busy.value = true
   try {
     await flush()
-    current.value = await api<WorkspaceLayout>(`/vms/${id.value}/workspace`, {
-      method: 'PUT',
-      body: JSON.stringify({ layout_id: l.id }),
-    })
+    current.value = await applyLayout(l)
   }
   catch (e) {
     toast.error('Could not switch the layout', { description: e instanceof Error ? e.message : undefined })
@@ -189,10 +203,7 @@ async function submitName() {
         method: 'POST',
         body: JSON.stringify({ name: nameValue.value, layout: mode === 'duplicate' ? l.layout : { items: [] } }),
       })
-      current.value = await api<WorkspaceLayout>(`/vms/${id.value}/workspace`, {
-        method: 'PUT',
-        body: JSON.stringify({ layout_id: created.id }),
-      })
+      current.value = await applyLayout(created)
     }
     await loadLayouts()
     nameDialog.value = null
@@ -243,14 +254,7 @@ async function deleteLayout() {
       <h1 class="min-w-0 flex-1 truncate font-mono text-sm font-semibold">{{ title }}</h1>
 
       <div class="flex items-center gap-2">
-        <span
-          v-if="shared"
-          class="inline-flex h-7 max-w-48 items-center gap-1.5 rounded-md border border-border px-2.5 font-mono text-xs text-muted-foreground"
-        >
-          <Lock class="size-3.5 shrink-0" aria-hidden="true" />
-          <span class="truncate">{{ current?.name ?? 'layout' }}</span>
-        </span>
-        <Popover v-else v-model:open="layoutOpen">
+        <Popover v-model:open="layoutOpen">
           <PopoverTrigger as-child>
             <Button variant="outline" size="sm" class="h-7 max-w-48 font-mono text-xs" :disabled="!current || busy" aria-label="layout">
               <LayoutGrid class="size-3.5 shrink-0" aria-hidden="true" />
@@ -341,12 +345,7 @@ async function deleteLayout() {
       <AlertDescription>{{ loadError }}</AlertDescription>
     </Alert>
 
-    <div v-if="shared && wide" class="flex flex-wrap items-center gap-2 border-b border-border px-4 py-1.5 font-mono text-xs text-muted-foreground">
-      <Lock class="size-3.5" aria-hidden="true" />
-      This VM is shared with you, so it opens with its owner's layout, which only they can change.
-    </div>
-
-    <div v-else-if="current?.builtin && wide" class="flex flex-wrap items-center gap-2 border-b border-border px-4 py-1.5 font-mono text-xs text-muted-foreground">
+    <div v-if="current?.builtin && wide" class="flex flex-wrap items-center gap-2 border-b border-border px-4 py-1.5 font-mono text-xs text-muted-foreground">
       <Lock class="size-3.5" aria-hidden="true" />
       The default layout is shared by everyone and cannot be changed.
       <Button variant="outline" size="sm" class="h-6 font-mono text-xs" @click="askName('duplicate')">
