@@ -49,7 +49,7 @@ export async function checkBase(origin: string) {
   if (body?.status !== 'ok') throw new Error(`${origin} does not look like a dummie server`)
 }
 
-async function message(res: Response): Promise<string | null> {
+export async function message(res: Response): Promise<string | null> {
   try {
     const b = await res.json()
     return typeof b?.message === 'string' ? b.message : null

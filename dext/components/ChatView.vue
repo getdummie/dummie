@@ -1,13 +1,15 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, useId, watch } from 'vue'
-import { CircleCheck, ExternalLink, FolderPlus, MousePointerClick, Plus, RotateCw } from '@lucide/vue'
+import { onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
+import { CircleCheck, ExternalLink, FolderPlus, Plus, RotateCw, Shield } from '@lucide/vue'
 import { browser } from 'wxt/browser'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import AgentComposer from '@/components/AgentComposer.vue'
+import ApprovalCards from '@/components/ApprovalCards.vue'
 import AgentThread from '@/components/AgentThread.vue'
 import HarnessIcon from '@/components/HarnessIcon.vue'
+import NetworkView from '@/components/NetworkView.vue'
 import SessionPicker from '@/components/SessionPicker.vue'
 import SettingsMenu from '@/components/SettingsMenu.vue'
 import VmPicker from '@/components/VmPicker.vue'
@@ -19,6 +21,7 @@ defineProps<{ user: AuthUser }>()
 const emit = defineEmits<{ signOut: [], changeServer: [], expired: [] }>()
 const uid = useId()
 const c = useChat()
+const view = ref<'chat' | 'network'>('chat')
 
 const status = {
   idle: { dot: 'bg-muted-foreground/40', label: 'no vm' },
@@ -61,6 +64,18 @@ onBeforeUnmount(() => c.close())
     >
       <ExternalLink class="size-4" aria-hidden="true" />
     </Button>
+    <Button
+      :variant="view === 'network' ? 'secondary' : 'ghost'"
+      size="icon"
+      class="size-8 shrink-0"
+      :disabled="!settings.vmId"
+      :aria-pressed="view === 'network'"
+      aria-label="Allowed and denied destinations"
+      title="Allowed and denied destinations"
+      @click="view = view === 'network' ? 'chat' : 'network'"
+    >
+      <Shield class="size-4" aria-hidden="true" />
+    </Button>
     <SessionPicker :sessions="c.sessions.value" :active="c.activeKey.value" :disabled="c.phase.value !== 'open'" @open="c.openSession" />
     <Button
       variant="ghost"
@@ -76,7 +91,7 @@ onBeforeUnmount(() => c.close())
     <SettingsMenu :user="user" @sign-out="emit('signOut')" @change-server="emit('changeServer')" />
   </header>
 
-  <div v-if="c.activeKey.value" class="flex items-center gap-2 border-b px-3 py-1.5 font-mono text-xs text-muted-foreground">
+  <div v-if="c.activeKey.value && view === 'chat'" class="flex items-center gap-2 border-b px-3 py-1.5 font-mono text-xs text-muted-foreground">
     <HarnessIcon :harness="c.harness.value" />
     <span class="truncate">{{ c.title.value }}</span>
   </div>
@@ -85,6 +100,11 @@ onBeforeUnmount(() => c.close())
     <p class="text-sm">Pick a VM to talk to its agent.</p>
     <p class="text-xs text-muted-foreground">The agent runs on the VM and can read or act on the page you're looking at.</p>
   </div>
+
+  <template v-else-if="view === 'network'">
+    <NetworkView :vm-id="settings.vmId" @expired="emit('expired')" />
+    <ApprovalCards :approvals="c.approvals.value" />
+  </template>
 
   <div v-else-if="c.phase.value === 'error'" class="flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center">
     <p class="font-mono text-xs text-destructive" role="alert">{{ c.error.value }}</p>
@@ -141,17 +161,7 @@ onBeforeUnmount(() => c.close())
 
     <AgentThread v-else :chat="c.chat.value" />
 
-    <section v-for="a in c.approvals.value" :key="a.call" class="mx-3 mb-2 rounded-lg border border-ring bg-accent/40 p-3" aria-live="polite">
-      <p class="flex items-start gap-2 text-sm">
-        <MousePointerClick class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-        <span class="min-w-0 break-words">The agent wants to {{ a.summary }}</span>
-      </p>
-      <div class="mt-3 flex flex-wrap justify-end gap-2">
-        <Button variant="ghost" size="sm" class="h-7 font-mono text-xs" @click="a.decide(false)">Deny</Button>
-        <Button variant="outline" size="sm" class="h-7 font-mono text-xs" @click="settings.autoApprove = true">Always allow</Button>
-        <Button size="sm" class="h-7 font-mono text-xs" @click="a.decide(true)">Allow</Button>
-      </div>
-    </section>
+    <ApprovalCards :approvals="c.approvals.value" />
 
     <p v-if="c.actionError.value" class="w-full px-3 pb-2 font-mono text-xs text-destructive" role="alert">
       {{ c.actionError.value }}

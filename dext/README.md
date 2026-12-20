@@ -42,4 +42,4 @@ The unpacked Firefox build is in `.output/firefox-mv3`. Maintainers run `just re
 
 The UI uses shadcn-vue components from `components/ui` (see `components.json`).
 
-`lib/agentChat.ts`, `lib/harness/*` and `lib/markdown.ts` are copies from `control/web-client/app/lib`. The dev container mounts only this directory, so they can't be imported from there. Keep them in step.
+`lib/agentChat.ts`, `lib/harness/*`, `lib/markdown.ts`, `lib/targets.ts` and `components/Hostname.vue` are copies from `control/web-client/app/lib`. The dev container mounts only this directory, so they can't be imported from there. Keep them in step.
