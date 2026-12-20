@@ -124,7 +124,7 @@ func vmZones(vm vmTargets) []string {
 	seen := map[string]bool{}
 	var zones []string
 	for _, r := range vm.targets {
-		if r.Kind != "domain" || r.Destination == "" || seen[r.Destination] {
+		if (r.Kind != "domain" && r.Kind != "host") || r.Destination == "" || seen[r.Destination] {
 			continue
 		}
 		seen[r.Destination] = true

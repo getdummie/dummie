@@ -129,7 +129,11 @@ var localRulesPath = filepath.Join(suricataLibDir, "rules", "local.rules")
 
 func suricataConfigPath() string { return filepath.Join(suricataConfigDir, "suricata.yaml") }
 
-func applySuricataRules(rules string) error {
+func applySuricataRules(rules, upstream string) error {
+	return ruleResolver.apply(rules, upstream)
+}
+
+func installSuricataRules(rules string) error {
 	cfg, err := loadConfig("")
 	if err != nil {
 		return fmt.Errorf("could not read the dclient config: %w", err)

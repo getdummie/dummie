@@ -163,7 +163,11 @@ func seenMatches(t db.VmNetworkTarget, s egressSeen) bool {
 		wantTLS, wantHTTP := domainPorts(t.Ports)
 		return (s.appProto == "tls" && wantTLS) || (s.appProto == "http" && wantHTTP)
 	}
-	if !addrMatches(t.Destination, s.destIP) {
+	if t.Kind == "host" {
+		if s.host != t.Destination {
+			return false
+		}
+	} else if !addrMatches(t.Destination, s.destIP) {
 		return false
 	}
 	switch t.Transport {

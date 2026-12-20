@@ -387,6 +387,7 @@ async function makePermanent(t: TargetRecord) {
 
 function matchedOn(t: TargetRecord) {
   if (isEverywhere(t)) return 'everything — every name and address'
+  if (t.kind === 'host') return 'resolved address'
   if (t.kind !== 'domain') return 'address'
   return t.ports === 'none' ? 'name — resolves only' : 'tls sni · http host'
 }
@@ -1137,6 +1138,7 @@ function groupMeta(g: VmGroup) {
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="domain">Domain</SelectItem>
+                    <SelectItem value="host">Domain on a custom port</SelectItem>
                     <SelectItem value="ip">IP address or CIDR</SelectItem>
                   </SelectContent>
                 </Select>
@@ -1168,12 +1170,12 @@ function groupMeta(g: VmGroup) {
                   </SelectContent>
                 </Select>
                 <p v-if="form.domainPorts === 'none'" class="text-xs text-muted-foreground">
-                  The guest will be able to resolve this name and reach nothing at it. Pair it with
-                  an address entry to allow ssh or another protocol.
+                  The guest will be able to resolve this name and reach nothing at it. To allow ssh
+                  or another protocol, add it as a domain on a custom port.
                 </p>
               </div>
 
-              <template v-if="form.kind === 'ip'">
+              <template v-if="form.kind === 'ip' || form.kind === 'host'">
                 <div class="space-y-2">
                   <Label for="t-preset">Protocol</Label>
                   <Select v-model="form.preset" @update:model-value="onPresetChange">
@@ -1198,12 +1200,12 @@ function groupMeta(g: VmGroup) {
                       <SelectContent>
                         <SelectItem value="tcp">tcp</SelectItem>
                         <SelectItem value="udp">udp</SelectItem>
-                        <SelectItem value="icmp">icmp (ping)</SelectItem>
+                        <SelectItem v-if="form.kind === 'ip'" value="icmp">icmp (ping)</SelectItem>
                         <SelectItem value="any">any</SelectItem>
                       </SelectContent>
                     </Select>
                     <p v-if="form.transport === 'any'" class="text-xs text-muted-foreground">
-                      Allows tcp and udp. To allow only ping, choose icmp.
+                      Allows tcp and udp.<template v-if="form.kind === 'ip'"> To allow only ping, choose icmp.</template>
                     </p>
                   </div>
                   <div v-if="form.transport !== 'icmp'" class="space-y-2">

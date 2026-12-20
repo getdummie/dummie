@@ -207,6 +207,11 @@ func targetRules(r db.ListVMNetworkTargetsByClientRow, sid *int) []string {
 		return rules
 	}
 
+	dest := r.Destination
+	if r.Kind == "host" {
+		dest = resolvePlaceholder(r.Destination)
+	}
+
 	if r.Transport == "icmp" {
 		return []string{fmt.Sprintf(`pass icmp %s any -> %s any (msg:"%s"; sid:%d; rev:1;)`,
 			r.VMIP, r.Destination, msg, next())}
@@ -231,9 +236,15 @@ func targetRules(r db.ListVMNetworkTargetsByClientRow, sid *int) []string {
 	rules := make([]string, 0, len(protos))
 	for _, p := range protos {
 		rules = append(rules, fmt.Sprintf(`pass %s %s any -> %s %s (msg:"%s"; sid:%d; rev:1;)`,
-			p, r.VMIP, r.Destination, ports, msg, next()))
+			p, r.VMIP, dest, ports, msg, next()))
 	}
 	return rules
+}
+
+// dclient swaps this for the addresses the name currently resolves to, since a
+// rule on a port other than 80 or 443 has no hostname in the traffic to match.
+func resolvePlaceholder(name string) string {
+	return proto.ResolvePrefix + name + proto.ResolveSuffix
 }
 
 func ruleMsg(r db.ListVMNetworkTargetsByClientRow) string {
@@ -259,6 +270,14 @@ func ruleText(s string) string {
 	return out
 }
 
+func pushSuricataRulesToAll(ctx context.Context, q *db.Queries, hub *Hub) {
+	for _, id := range hub.ConnectedIDs() {
+		if clientID, err := parseUUID(id); err == nil {
+			pushSuricataRules(ctx, q, hub, clientID)
+		}
+	}
+}
+
 func pushSuricataRules(ctx context.Context, q *db.Queries, hub *Hub, clientID pgtype.UUID) {
 	id := uuid.UUID(clientID.Bytes).String()
 	if isEdgeClient(ctx, q, clientID) {
@@ -270,8 +289,11 @@ func pushSuricataRules(ctx context.Context, q *db.Queries, hub *Hub, clientID pg
 		return
 	}
 	env, err := proto.NewEnvelope(proto.TypeJob, "", proto.Job{
-		Kind:     proto.KindSuricataRules,
-		Suricata: &proto.SuricataRules{Rules: generateSuricataRules(rows)},
+		Kind: proto.KindSuricataRules,
+		Suricata: &proto.SuricataRules{
+			Rules:    generateSuricataRules(rows),
+			Resolver: resolverUpstream(ctx, q),
+		},
 	})
 	if err != nil {
 		log.Printf("could not build the suricata rules job for client %s: %v", id, err)

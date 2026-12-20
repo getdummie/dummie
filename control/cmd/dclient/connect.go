@@ -402,7 +402,7 @@ func (l *link) handleJob(ctx context.Context, env proto.Envelope) {
 			l.reply(ctx, env.ID, proto.JobResult{Kind: job.Kind, Error: "job carried no ruleset"})
 			return
 		}
-		go l.applyRules(ctx, env.ID, job.Suricata.Rules)
+		go l.applyRules(ctx, env.ID, *job.Suricata)
 	case proto.KindProxyConfig:
 		if job.Proxy == nil {
 			l.reply(ctx, env.ID, proto.JobResult{Kind: job.Kind, Error: "job carried no proxy config"})
@@ -580,9 +580,9 @@ func (l *link) dropLocalDisk(ctx context.Context, jobID, vmID string) {
 	l.reply(ctx, jobID, proto.JobResult{Kind: proto.KindDiskDropLocal, OK: true})
 }
 
-func (l *link) applyRules(ctx context.Context, jobID, rules string) {
+func (l *link) applyRules(ctx context.Context, jobID string, rules proto.SuricataRules) {
 	ctx = context.WithoutCancel(ctx)
-	if err := applySuricataRules(rules); err != nil {
+	if err := applySuricataRules(rules.Rules, rules.Resolver); err != nil {
 		log.Printf("job %s: could not apply the suricata ruleset: %v", jobID, err)
 		l.reply(ctx, jobID, proto.JobResult{Kind: proto.KindSuricataRules, Error: err.Error()})
 		return

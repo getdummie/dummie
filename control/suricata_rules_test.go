@@ -230,3 +230,15 @@ func TestRuleTextCannotBreakOutOfAnOption(t *testing.T) {
 		t.Errorf("expected 3 semicolons (msg, sid, rev), got %d:\n%s", n, got)
 	}
 }
+
+func TestTargetRulesHostUsesAResolvePlaceholder(t *testing.T) {
+	sid := 1
+	got := targetRules(row("10.0.0.2", "a", "host", "db.example.com", "any", "5432"), &sid)
+	want := []string{
+		`pass tcp 10.0.0.2 any -> @resolve:db.example.com@ 5432 (msg:"dclient: allow db.example.com from a"; sid:1; rev:1;)`,
+		`pass udp 10.0.0.2 any -> @resolve:db.example.com@ 5432 (msg:"dclient: allow db.example.com from a"; sid:2; rev:1;)`,
+	}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Fatalf("got\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+}

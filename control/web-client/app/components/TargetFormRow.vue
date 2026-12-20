@@ -44,6 +44,7 @@ const t = defineModel<TargetForm>({ required: true })
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="domain">Domain</SelectItem>
+            <SelectItem value="host">Domain on a custom port</SelectItem>
             <SelectItem value="ip">IP address or CIDR</SelectItem>
           </SelectContent>
         </Select>
@@ -96,7 +97,7 @@ const t = defineModel<TargetForm>({ required: true })
             <SelectContent>
               <SelectItem value="tcp">tcp</SelectItem>
               <SelectItem value="udp">udp</SelectItem>
-              <SelectItem value="icmp">icmp (ping)</SelectItem>
+              <SelectItem v-if="t.kind === 'ip'" value="icmp">icmp (ping)</SelectItem>
               <SelectItem value="any">any</SelectItem>
             </SelectContent>
           </Select>

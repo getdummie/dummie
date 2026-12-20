@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { reactive, useId } from 'vue'
+import { computed, reactive, useId } from 'vue'
 import { Plus } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -23,12 +23,13 @@ const uid = useId()
 const form = reactive(blankTarget())
 
 const presets = portPresets.map(p => ({ value: p.key, label: p.label }))
-const transports = [
+const allTransports = [
   { value: 'tcp', label: 'tcp' },
   { value: 'udp', label: 'udp' },
   { value: 'icmp', label: 'icmp (ping)' },
   { value: 'any', label: 'any' },
 ]
+const transports = computed(() => form.kind === 'host' ? allTransports.filter(t => t.value !== 'icmp') : allTransports)
 const ttls = [
   { value: '0', label: 'permanently' },
   { value: '600', label: 'for 10 minutes' },
@@ -56,6 +57,7 @@ async function add() {
     <Tabs :model-value="form.kind" @update:model-value="setKind(String($event))">
       <TabsList class="h-8" aria-label="Destination type">
         <TabsTrigger value="domain" class="h-6 font-mono text-xs">domain</TabsTrigger>
+        <TabsTrigger value="host" class="h-6 font-mono text-xs">domain:port</TabsTrigger>
         <TabsTrigger value="ip" class="h-6 font-mono text-xs">ip or cidr</TabsTrigger>
       </TabsList>
     </Tabs>

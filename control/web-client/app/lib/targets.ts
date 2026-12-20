@@ -23,7 +23,7 @@ export const portPresets = [
 export interface TargetRecord {
   id: string
   destination: string
-  kind: 'domain' | 'ip'
+  kind: 'domain' | 'ip' | 'host'
   transport: '' | 'tcp' | 'udp' | 'icmp' | 'any'
   ports: string
   note: string
@@ -128,10 +128,14 @@ export function applyPreset(form: TargetForm, key: string) {
 }
 
 export function destinationPlaceholder(kind: string) {
+  if (kind === 'host') return 'db.example.com'
   return kind === 'domain' ? 'ifconfig.io' : '1.1.1.1 or 10.0.0.0/8'
 }
 
 export function matchSummary(kind: string) {
+  if (kind === 'host') {
+    return 'The host looks the name up every 30 seconds and allows whatever addresses it returns, on the transport and ports below. When those addresses change, the rule changes with them. Only this exact name is allowed, not its subdomains.'
+  }
   return kind === 'domain'
     ? 'Matched by name — the TLS SNI or the HTTP host — and answered by the resolver. Only 443 and 80 can be checked this way.'
     : 'Matched by address in the rule header, with the transport and ports below. This is how anything that is not https or http is allowed.'
@@ -256,12 +260,18 @@ export function deniedCovered(d: DeniedAttempt, targets: TargetRecord[]) {
   if (targets.some(isEverywhere)) return true
   const name = normalizeName(d.domain)
   if (d.kind === 'lookup') {
-    return targets.some(t => t.kind === 'domain' && nameCovered(normalizeName(t.destination), name))
+    return targets.some(t => (t.kind === 'domain' && nameCovered(normalizeName(t.destination), name))
+      || (t.kind === 'host' && normalizeName(t.destination) === name))
   }
   const byName = name && targets.some(t => t.kind === 'domain'
     && nameCovered(normalizeName(t.destination), name)
     && portsCover(t.ports || '80,443', d.port))
   if (byName) return true
+  const byHost = name && targets.some(t => t.kind === 'host'
+    && normalizeName(t.destination) === name
+    && transportCovers(t.transport, d.proto)
+    && portsCover(t.ports, d.port))
+  if (byHost) return true
   if (!d.address) return false
   return targets.some(t => t.kind === 'ip'
     && addressCovered(t.destination, d.address)

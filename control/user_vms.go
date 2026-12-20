@@ -1504,7 +1504,23 @@ func domainTargetPorts(ports string) (string, error) {
 	}
 	return "", errors.New(
 		"a domain may be allowed on 443, on 80, on both, or on neither ('none', which lets the name resolve without granting access); " +
-			"for any other port allow the address instead")
+			"for any other port add it as a domain on a custom port")
+}
+
+func validateTargetPorts(ports string) error {
+	if ports == "" {
+		return nil
+	}
+	if !portsPattern.MatchString(ports) {
+		return errors.New("ports must be a port, a list like 80,443, or a range like 1000:2000")
+	}
+	for _, part := range strings.Split(strings.ReplaceAll(ports, ":", ","), ",") {
+		n, err := strconv.Atoi(part)
+		if err != nil || n < 1 || n > 65535 {
+			return errors.New("ports must be between 1 and 65535")
+		}
+	}
+	return nil
 }
 
 type normalizedTarget struct {
@@ -1531,18 +1547,22 @@ func normalizeTarget(req createTargetReq) (normalizedTarget, error) {
 	if err != nil {
 		return normalizedTarget{}, err
 	}
-	if declared := strings.ToLower(strings.TrimSpace(req.Kind)); declared != "" && declared != kind {
+	declared := strings.ToLower(strings.TrimSpace(req.Kind))
+	if declared == "host" && kind == "domain" {
+		kind = "host"
+	} else if declared != "" && declared != kind {
 		switch declared {
-		case "domain":
+		case "domain", "host":
 			return normalizedTarget{}, errors.New("that is an address, not a domain")
 		case "ip":
 			return normalizedTarget{}, errors.New("that is a domain, not an IP address or CIDR")
 		default:
-			return normalizedTarget{}, errors.New("type must be domain or ip")
+			return normalizedTarget{}, errors.New("type must be domain, host or ip")
 		}
 	}
 
-	if kind == "domain" {
+	switch kind {
+	case "domain":
 		req.Transport = ""
 		ports, err := domainTargetPorts(req.Ports)
 		if err != nil {
@@ -1550,7 +1570,20 @@ func normalizeTarget(req createTargetReq) (normalizedTarget, error) {
 		}
 		req.Ports = ports
 		req.Destination = strings.ToLower(req.Destination)
-	} else {
+	case "host":
+		req.Destination = strings.ToLower(req.Destination)
+		if req.Transport == "" {
+			req.Transport = "tcp"
+		}
+		switch req.Transport {
+		case "tcp", "udp", "any":
+		default:
+			return normalizedTarget{}, errors.New("a domain on a custom port takes tcp, udp or any")
+		}
+		if err := validateTargetPorts(req.Ports); err != nil {
+			return normalizedTarget{}, err
+		}
+	default:
 		if req.Transport == "" {
 			req.Transport = "tcp"
 		}
@@ -1561,17 +1594,8 @@ func normalizeTarget(req createTargetReq) (normalizedTarget, error) {
 		default:
 			return normalizedTarget{}, errors.New("transport must be tcp, udp, icmp or any")
 		}
-		if req.Ports != "" {
-			if !portsPattern.MatchString(req.Ports) {
-				return normalizedTarget{}, errors.New(
-					"ports must be a port, a list like 80,443, or a range like 1000:2000")
-			}
-			for _, part := range strings.Split(strings.ReplaceAll(req.Ports, ":", ","), ",") {
-				n, err := strconv.Atoi(part)
-				if err != nil || n < 1 || n > 65535 {
-					return normalizedTarget{}, errors.New("ports must be between 1 and 65535")
-				}
-			}
+		if err := validateTargetPorts(req.Ports); err != nil {
+			return normalizedTarget{}, err
 		}
 	}
 

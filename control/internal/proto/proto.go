@@ -331,7 +331,17 @@ type VectorConfig struct {
 
 type SuricataRules struct {
 	Rules string `json:"rules"`
+
+	// Resolver is the host:port dclient looks up placeholder names against.
+	Resolver string `json:"resolver,omitempty"`
 }
+
+// A rule address written as ResolvePrefix + name + ResolveSuffix is replaced by
+// dclient with the name's current A records.
+const (
+	ResolvePrefix = "@resolve:"
+	ResolveSuffix = "@"
+)
 
 type ProxyConfig struct {
 	Config string `json:"config"`

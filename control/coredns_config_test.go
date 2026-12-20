@@ -208,3 +208,12 @@ func TestGenerateCoreDNSConfigGroupsAndSortsZones(t *testing.T) {
 		t.Errorf("zones are not deduplicated and sorted into one block:\n%s", out)
 	}
 }
+
+func TestGenerateCoreDNSConfigResolvesHostTargets(t *testing.T) {
+	out := generateCoreDNSConfig([]db.ListVMNetworkTargetsByClientRow{
+		row("10.0.0.2", "alpha", "host", "db.example.com", "tcp", "5432"),
+	}, "1.1.1.1", "")
+	if !strings.Contains(out, "db.example.com:53 {") {
+		t.Fatalf("a host target got no zone:\n%s", out)
+	}
+}
