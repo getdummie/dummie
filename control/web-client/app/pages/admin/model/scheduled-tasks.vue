@@ -13,7 +13,6 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Label } from '@/components/ui/label'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { TableCell, TableRow } from '@/components/ui/table'
 import type { DataTableColumn } from '@/lib/table'
 
@@ -75,6 +74,23 @@ const error = ref<string | null>(null)
 
 const status = ref('active')
 const kind = ref('')
+const statuses = [
+  { id: 'active', name: 'Unsettled + failed' },
+  { id: 'pending', name: 'Pending' },
+  { id: 'running', name: 'Running' },
+  { id: 'failed', name: 'Failed' },
+  { id: 'done', name: 'Done' },
+  { id: 'cancelled', name: 'Cancelled' },
+  { id: 'all', name: 'Everything' },
+]
+const kinds = [
+  { id: '', name: 'Every kind' },
+  { id: 'vm.expire', name: 'Destroy expired VM' },
+  { id: 'vm_target.expire', name: 'Withdraw temporary access' },
+  { id: 'vm_destination_group.expire', name: 'Detach temporary group' },
+  { id: 'tasks.cleanup', name: 'Prune settled tasks' },
+  { id: 'audit.prune', name: 'Prune audit log' },
+]
 
 const now = ref(Date.now())
 let clock: ReturnType<typeof setInterval> | undefined
@@ -130,6 +146,8 @@ async function load(quiet = false) {
     loading.value = false
   }
 }
+
+watch([status, kind], applyFilters)
 
 function applyFilters() {
   offset.value = 0
@@ -294,26 +312,15 @@ async function runNow(t: TaskRow) {
     <div class="mt-6 flex flex-wrap items-end gap-3">
       <div class="space-y-2">
         <Label for="t-status">Status</Label>
-        <NativeSelect id="t-status" v-model="status" class="w-44" @change="applyFilters">
-          <NativeSelectOption value="active">Unsettled + failed</NativeSelectOption>
-          <NativeSelectOption value="pending">Pending</NativeSelectOption>
-          <NativeSelectOption value="running">Running</NativeSelectOption>
-          <NativeSelectOption value="failed">Failed</NativeSelectOption>
-          <NativeSelectOption value="done">Done</NativeSelectOption>
-          <NativeSelectOption value="cancelled">Cancelled</NativeSelectOption>
-          <NativeSelectOption value="all">Everything</NativeSelectOption>
-        </NativeSelect>
+        <div class="w-44">
+          <OptionCombobox id="t-status" v-model="status" :options="statuses" />
+        </div>
       </div>
       <div class="space-y-2">
         <Label for="t-kind">Task</Label>
-        <NativeSelect id="t-kind" v-model="kind" class="w-56" @change="applyFilters">
-          <NativeSelectOption value="">Every kind</NativeSelectOption>
-          <NativeSelectOption value="vm.expire">Destroy expired VM</NativeSelectOption>
-          <NativeSelectOption value="vm_target.expire">Withdraw temporary access</NativeSelectOption>
-          <NativeSelectOption value="vm_destination_group.expire">Detach temporary group</NativeSelectOption>
-          <NativeSelectOption value="tasks.cleanup">Prune settled tasks</NativeSelectOption>
-          <NativeSelectOption value="audit.prune">Prune audit log</NativeSelectOption>
-        </NativeSelect>
+        <div class="w-56">
+          <OptionCombobox id="t-kind" v-model="kind" :options="kinds" />
+        </div>
       </div>
     </div>
 

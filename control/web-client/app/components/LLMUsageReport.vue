@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Label } from '@/components/ui/label'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { TableCell, TableRow } from '@/components/ui/table'
 import { fmtCost, fmtTokens, monthOptions, type UsageReport } from '@/lib/llm-usage'
@@ -11,6 +10,7 @@ const props = defineProps<{ endpoint: string, month?: string }>()
 
 const { authFetch } = useAuth()
 const months = monthOptions()
+const monthItems = months.map(m => ({ id: m.value, name: m.label }))
 const month = ref(months.some(m => m.value === props.month) ? props.month! : months[0]!.value)
 const report = ref<UsageReport | null>(null)
 const loading = ref(true)
@@ -67,9 +67,9 @@ const hasUnpriced = computed(() => !!report.value?.totals.unpriced)
     <div class="flex flex-wrap items-end gap-3">
       <div class="space-y-1.5">
         <Label for="usage-month">Month</Label>
-        <NativeSelect id="usage-month" v-model="month">
-          <NativeSelectOption v-for="m in months" :key="m.value" :value="m.value">{{ m.label }}</NativeSelectOption>
-        </NativeSelect>
+        <div class="w-48">
+          <OptionCombobox id="usage-month" v-model="month" :options="monthItems" />
+        </div>
       </div>
     </div>
 

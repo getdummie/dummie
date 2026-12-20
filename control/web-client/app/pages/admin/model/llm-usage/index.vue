@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Label } from '@/components/ui/label'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { TableCell, TableRow } from '@/components/ui/table'
 import { fmtCost, fmtTokens, monthOptions, type UsageByUser } from '@/lib/llm-usage'
 import type { DataTableColumn } from '@/lib/table'
@@ -21,6 +20,7 @@ const columns: DataTableColumn[] = [
 
 const { authFetch } = useAuth()
 const months = monthOptions()
+const monthItems = months.map(m => ({ id: m.value, name: m.label }))
 const month = ref(months[0]!.value)
 const items = ref<UsageByUser[]>([])
 const available = ref(true)
@@ -60,9 +60,9 @@ watch(month, load)
       </div>
       <div class="space-y-1.5">
         <Label for="admin-usage-month">Month</Label>
-        <NativeSelect id="admin-usage-month" v-model="month">
-          <NativeSelectOption v-for="m in months" :key="m.value" :value="m.value">{{ m.label }}</NativeSelectOption>
-        </NativeSelect>
+        <div class="w-48">
+          <OptionCombobox id="admin-usage-month" v-model="month" :options="monthItems" />
+        </div>
       </div>
     </div>
 

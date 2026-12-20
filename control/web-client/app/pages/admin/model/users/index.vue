@@ -14,7 +14,6 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { TableCell, TableRow } from '@/components/ui/table'
 import type { DataTableColumn } from '@/lib/table'
 
@@ -126,6 +125,7 @@ function prev() {
 const createOpen = ref(false)
 const creating = ref(false)
 const createError = ref<string | null>(null)
+const roles = [{ id: 'user', name: 'user' }, { id: 'admin', name: 'admin' }]
 const form = reactive({ username: '', email: '', password: '', first_name: '', last_name: '', user_type: 'user' })
 
 function resetForm() {
@@ -222,12 +222,7 @@ async function confirmDelete() {
             </div>
             <div class="space-y-2">
               <Label for="c-role">Role</Label>
-              <div class="*:w-full">
-                <NativeSelect id="c-role" v-model="form.user_type">
-                  <NativeSelectOption value="user">user</NativeSelectOption>
-                  <NativeSelectOption value="admin">admin</NativeSelectOption>
-                </NativeSelect>
-              </div>
+              <OptionCombobox id="c-role" v-model="form.user_type" :options="roles" />
             </div>
 
             <FormError id="create-user-error" :message="createError" />

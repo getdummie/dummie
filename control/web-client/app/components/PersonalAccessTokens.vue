@@ -14,7 +14,6 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { TableCell, TableRow } from '@/components/ui/table'
 import type { DataTableColumn } from '@/lib/table'
 
@@ -86,6 +85,13 @@ onMounted(load)
 const createOpen = ref(false)
 const creating = ref(false)
 const createError = ref<string | null>(null)
+const expiries = [
+  { id: '7', name: '7 days' },
+  { id: '30', name: '30 days' },
+  { id: '90', name: '90 days' },
+  { id: '365', name: '1 year' },
+  { id: '', name: 'never' },
+]
 const form = reactive({ label: '', expires_in_days: '90' })
 const issued = ref<string | null>(null)
 const copied = ref(false)
@@ -251,15 +257,7 @@ async function confirmDelete() {
             </div>
             <div class="space-y-2">
               <Label for="t-exp">Expires in</Label>
-              <div class="*:w-full">
-                <NativeSelect id="t-exp" v-model="form.expires_in_days">
-                  <NativeSelectOption value="7">7 days</NativeSelectOption>
-                  <NativeSelectOption value="30">30 days</NativeSelectOption>
-                  <NativeSelectOption value="90">90 days</NativeSelectOption>
-                  <NativeSelectOption value="365">1 year</NativeSelectOption>
-                  <NativeSelectOption value="">never</NativeSelectOption>
-                </NativeSelect>
-              </div>
+              <OptionCombobox id="t-exp" v-model="form.expires_in_days" :options="expiries" />
             </div>
 
             <FormError id="create-token-error" :message="createError" />

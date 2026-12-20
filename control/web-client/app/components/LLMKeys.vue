@@ -14,7 +14,6 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Skeleton } from '@/components/ui/skeleton'
 
 interface LLMKey {
@@ -231,9 +230,11 @@ function cancelDevice() {
         <div v-else-if="drafts[k.provider]" class="grid gap-4 sm:grid-cols-[12rem_1fr]">
           <div class="space-y-1.5">
             <Label :for="`llm-plan-${k.provider}`">Plan</Label>
-            <NativeSelect :id="`llm-plan-${k.provider}`" v-model="drafts[k.provider]!.plan">
-              <NativeSelectOption v-for="p in k.plans" :key="p.id" :value="p.id">{{ p.label }}</NativeSelectOption>
-            </NativeSelect>
+            <OptionCombobox
+              :id="`llm-plan-${k.provider}`"
+              v-model="drafts[k.provider]!.plan"
+              :options="k.plans.map(p => ({ id: p.id, name: p.label }))"
+            />
           </div>
           <div class="space-y-1.5">
             <Label :for="`llm-key-${k.provider}`">API key</Label>

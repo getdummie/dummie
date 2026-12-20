@@ -16,7 +16,6 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Switch } from '@/components/ui/switch'
 import { TableCell, TableRow } from '@/components/ui/table'
 import type { DataTableColumn } from '@/lib/table'
@@ -141,6 +140,15 @@ const hostnames = computed<Record<string, string>>(() =>
   Object.fromEntries(clients.value.filter(a => a.hostname).map(a => [a.id, a.hostname])))
 
 const targetable = computed(() => clients.value.filter(a => a.connected && a.status !== 'revoked'))
+const hostOptions = computed(() => targetable.value.map(a => ({ id: a.id, name: a.hostname || a.machine_id })))
+const bootModes = [
+  { id: 'direct', name: 'direct — microVM, kernel + rootfs' },
+  { id: 'disk', name: 'disk — full image via firmware' },
+]
+const rootfsSources = [
+  { id: 'image', name: 'ext4 image, ready to boot' },
+  { id: 'tar', name: 'tar from `docker export`, built on the host' },
+]
 
 async function readMessage(res: Response): Promise<string | null> {
   try {
@@ -520,14 +528,13 @@ function closeDialogs() {
             <form class="space-y-4" :aria-busy="creating" @submit.prevent="create">
               <div class="space-y-2">
                 <Label for="vm-client">Host</Label>
-                <div class="*:w-full">
-                  <NativeSelect id="vm-client" v-model="form.client_id">
-                    <NativeSelectOption value="" disabled>Choose a host…</NativeSelectOption>
-                    <NativeSelectOption v-for="a in targetable" :key="a.id" :value="a.id">
-                      {{ a.hostname || a.machine_id }}
-                    </NativeSelectOption>
-                  </NativeSelect>
-                </div>
+                <OptionCombobox
+                  id="vm-client"
+                  v-model="form.client_id"
+                  :options="hostOptions"
+                  placeholder="Choose a host…"
+                  search-placeholder="Find a host…"
+                />
                 <p v-if="!targetable.length" class="text-xs text-muted-foreground">
                   No client is connected. A VM can only be pushed to a live host.
                 </p>
@@ -548,12 +555,7 @@ function closeDialogs() {
                 </div>
                 <div class="space-y-2">
                   <Label for="vm-boot">Boot mode</Label>
-                  <div class="*:w-full">
-                    <NativeSelect id="vm-boot" v-model="form.boot">
-                      <NativeSelectOption value="direct">direct — microVM, kernel + rootfs</NativeSelectOption>
-                      <NativeSelectOption value="disk">disk — full image via firmware</NativeSelectOption>
-                    </NativeSelect>
-                  </div>
+                  <OptionCombobox id="vm-boot" v-model="form.boot" :options="bootModes" />
                 </div>
               </div>
 
@@ -610,12 +612,7 @@ function closeDialogs() {
                 </div>
                 <div class="space-y-2">
                   <Label for="vm-source">Root filesystem</Label>
-                  <div class="*:w-full">
-                    <NativeSelect id="vm-source" v-model="form.source">
-                      <NativeSelectOption value="image">ext4 image, ready to boot</NativeSelectOption>
-                      <NativeSelectOption value="tar">tar from `docker export`, built on the host</NativeSelectOption>
-                    </NativeSelect>
-                  </div>
+                  <OptionCombobox id="vm-source" v-model="form.source" :options="rootfsSources" />
                 </div>
                 <div v-if="form.source === 'image'" class="space-y-2">
                   <Label for="vm-rootfs">Root filesystem image</Label>

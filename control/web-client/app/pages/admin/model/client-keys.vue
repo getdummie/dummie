@@ -14,7 +14,6 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { TableCell, TableRow } from '@/components/ui/table'
 import type { DataTableColumn } from '@/lib/table'
 
@@ -111,6 +110,12 @@ function prev() {
 const createOpen = ref(false)
 const creating = ref(false)
 const createError = ref<string | null>(null)
+const expiries = [
+  { id: '1', name: '1 hour' },
+  { id: '24', name: '24 hours' },
+  { id: '168', name: '7 days' },
+  { id: '', name: 'never' },
+]
 const form = reactive({ label: '', max_uses: '', expires_in_hours: '24' })
 const issuedKey = ref<string | null>(null)
 const copied = ref(false)
@@ -269,14 +274,7 @@ async function confirmDelete() {
             </div>
             <div class="space-y-2">
               <Label for="k-exp">Expires in</Label>
-              <div class="*:w-full">
-                <NativeSelect id="k-exp" v-model="form.expires_in_hours">
-                  <NativeSelectOption value="1">1 hour</NativeSelectOption>
-                  <NativeSelectOption value="24">24 hours</NativeSelectOption>
-                  <NativeSelectOption value="168">7 days</NativeSelectOption>
-                  <NativeSelectOption value="">never</NativeSelectOption>
-                </NativeSelect>
-              </div>
+              <OptionCombobox id="k-exp" v-model="form.expires_in_hours" :options="expiries" />
             </div>
 
             <FormError id="create-key-error" :message="createError" />
