@@ -349,7 +349,8 @@ type userArtifactDTO struct {
 	DefaultPort int32 `json:"default_port,omitempty"`
 
 	// Also os images only: where the rootfs came from. 'oci' carries the
-	// container reference it was built from, 'upload' the name of the tar.
+	// container reference it was built from, 'upload' the name of the tar, and
+	// 'disk' a qcow2 that boots its own kernel, so a vm from it takes no kernel.
 	Source   string `json:"source,omitempty"`
 	OCIRef   string `json:"oci_ref,omitempty"`
 	FileName string `json:"file_name,omitempty"`
@@ -384,7 +385,7 @@ func (h *UserHandler) ListKernels(c *echo.Context) error {
 }
 
 // @Summary     List available OS images
-// @Description The root-filesystem catalogue, on the same terms as the kernel one, limited to images that have finished building. The id is what you pass as osimage_id. source says where each one came from: 'oci' carries the container reference in oci_ref, 'upload' the name of the tar in file_name.
+// @Description The root-filesystem catalogue, on the same terms as the kernel one, limited to images that have finished building. The id is what you pass as osimage_id. source says where each one came from: 'oci' carries the container reference in oci_ref, 'upload' the name of the tar in file_name, 'disk' a bootable qcow2 (file_name) that needs no kernel_id.
 // @Tags        vms
 // @Produce     json
 // @Security    BearerAuth
@@ -536,7 +537,7 @@ func parseSizeMiB(s string) (int32, error) {
 // @Accept      json
 // @Produce     json
 // @Security    BearerAuth
-// @Param       body body createVMReq true "kernel_id and osimage_id are required"
+// @Param       body body createVMReq true "osimage_id is required; kernel_id too unless the os image's source is 'disk'"
 // @Success     202 {object} vmDTO "accepted and pending; the host has not reported yet"
 // @Failure     400 {object} apiError "bad size, bad port count, cpus under 1, memory under 64 MiB, an init script over 64 KiB, a destination that is not allowable, or a repository an integration does not cover"
 // @Failure     401 {object} apiError
@@ -695,16 +696,6 @@ func (h *UserHandler) CreateVM(c *echo.Context) error {
 	if h.blobs == nil {
 		return echo.NewHTTPError(http.StatusServiceUnavailable, errNoBlobStore.Error())
 	}
-	kernel, err := h.q.GetKernel(ctx, pgKernelID)
-	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return echo.NewHTTPError(http.StatusNotFound, "no such kernel")
-		}
-		return echo.NewHTTPError(http.StatusInternalServerError, "could not read the kernel")
-	}
-	if kernel.SoftDeletedAt.Valid {
-		return echo.NewHTTPError(http.StatusConflict, "that kernel has been withdrawn; choose another")
-	}
 	osImage, err := h.q.GetOSImage(ctx, pgOSImageID)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -718,15 +709,40 @@ func (h *UserHandler) CreateVM(c *echo.Context) error {
 	if osImage.Status != osImageReady {
 		return echo.NewHTTPError(http.StatusConflict, "that os image is still being built; try again once it is ready")
 	}
+	diskImage := osImage.Source == osImageSourceDisk
+	var kernelURL string
+	if diskImage {
+		// A disk image boots the kernel its own bootloader picks.
+		pgKernelID = pgtype.UUID{}
+		if req.InitScript != "" {
+			return echo.NewHTTPError(http.StatusBadRequest, "an init script needs an image booted by dinit; a disk image runs its own init")
+		}
+		if backend == diskBackendFSx {
+			return echo.NewHTTPError(http.StatusBadRequest, "a disk image can only use the local disk backend")
+		}
+	} else {
+		if !pgKernelID.Valid {
+			return echo.NewHTTPError(http.StatusBadRequest, "a kernel is required")
+		}
+		kernel, err := h.q.GetKernel(ctx, pgKernelID)
+		if err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return echo.NewHTTPError(http.StatusNotFound, "no such kernel")
+			}
+			return echo.NewHTTPError(http.StatusInternalServerError, "could not read the kernel")
+		}
+		if kernel.SoftDeletedAt.Valid {
+			return echo.NewHTTPError(http.StatusConflict, "that kernel has been withdrawn; choose another")
+		}
+		if kernelURL, err = h.blobs.PresignGet(ctx, kernel.ObjectKey, kernel.FileName); err != nil {
+			log.Printf("could not presign kernel %s for a create: %v", req.KernelID, err)
+			return echo.NewHTTPError(http.StatusBadGateway, "could not prepare the kernel download")
+		}
+	}
 	// The image's own exposed port is the better default than the fleet-wide one,
 	// but only when the caller did not name a port of their own.
 	if req.DefaultPort == 0 && osImage.DefaultPort.Valid {
 		defaultPort = osImage.DefaultPort.Int32
-	}
-	kernelURL, err := h.blobs.PresignGet(ctx, kernel.ObjectKey, kernel.FileName)
-	if err != nil {
-		log.Printf("could not presign kernel %s for a create: %v", req.KernelID, err)
-		return echo.NewHTTPError(http.StatusBadGateway, "could not prepare the kernel download")
 	}
 	osImageURL, err := h.blobs.PresignGet(ctx, osImage.ObjectKey, osImage.FileName)
 	if err != nil {
@@ -744,6 +760,9 @@ func (h *UserHandler) CreateVM(c *echo.Context) error {
 		EgressAny:  true,
 		Image:      osImageConfigSpec(osImage),
 		InitScript: req.InitScript,
+	}
+	if diskImage {
+		spec.Boot, spec.RootfsTar, spec.Disk = "disk", "", osImageURL
 	}
 	if u.GitName != "" || u.GitEmail != "" {
 		spec.Git = &proto.GitIdentity{Name: u.GitName, Email: u.GitEmail}

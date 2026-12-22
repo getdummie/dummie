@@ -138,7 +138,8 @@ WHERE v.client_id = $1
 ORDER BY v.created_at, v.vm_id, u.username;
 
 -- name: ListProxyRDPUsersByClient :many
-SELECT v.id AS vm_pk, v.ip AS vm_ip, v.vm_id AS host_vm_id, v.name AS vm_name, v.rdp_nonce
+SELECT v.id AS vm_pk, v.ip AS vm_ip, v.vm_id AS host_vm_id, v.name AS vm_name, v.rdp_nonce,
+       COALESCE(NULLIF(v.default_user, ''), v.spec->'image'->>'user', '')::text AS session_user
 FROM vms v
 WHERE v.client_id = $1
   AND v.ip <> ''

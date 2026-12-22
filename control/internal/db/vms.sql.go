@@ -636,7 +636,8 @@ func (q *Queries) ListProxyHTTPRoutesByClient(ctx context.Context, clientID pgty
 }
 
 const listProxyRDPUsersByClient = `-- name: ListProxyRDPUsersByClient :many
-SELECT v.id AS vm_pk, v.ip AS vm_ip, v.vm_id AS host_vm_id, v.name AS vm_name, v.rdp_nonce
+SELECT v.id AS vm_pk, v.ip AS vm_ip, v.vm_id AS host_vm_id, v.name AS vm_name, v.rdp_nonce,
+       COALESCE(NULLIF(v.default_user, ''), v.spec->'image'->>'user', '')::text AS session_user
 FROM vms v
 WHERE v.client_id = $1
   AND v.ip <> ''
@@ -645,11 +646,12 @@ ORDER BY v.created_at, v.vm_id
 `
 
 type ListProxyRDPUsersByClientRow struct {
-	VmPk     pgtype.UUID
-	VMIP     string
-	HostVMID string
-	VMName   string
-	RdpNonce string
+	VmPk        pgtype.UUID
+	VMIP        string
+	HostVMID    string
+	VMName      string
+	RdpNonce    string
+	SessionUser string
 }
 
 func (q *Queries) ListProxyRDPUsersByClient(ctx context.Context, clientID pgtype.UUID) ([]ListProxyRDPUsersByClientRow, error) {
@@ -667,6 +669,7 @@ func (q *Queries) ListProxyRDPUsersByClient(ctx context.Context, clientID pgtype
 			&i.HostVMID,
 			&i.VMName,
 			&i.RdpNonce,
+			&i.SessionUser,
 		); err != nil {
 			return nil, err
 		}

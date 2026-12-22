@@ -107,8 +107,8 @@ func (q *Queries) CreateOCIOSImage(ctx context.Context, arg CreateOCIOSImagePara
 }
 
 const createOSImage = `-- name: CreateOSImage :one
-INSERT INTO osimages (name, description, object_key, file_name, size_bytes, source, status)
-VALUES ($1, $2, $3, $4, $5, 'upload', 'ready')
+INSERT INTO osimages (name, description, object_key, file_name, size_bytes, source, status, config_user)
+VALUES ($1, $2, $3, $4, $5, $6, 'ready', $7)
 RETURNING id, name, description, object_key, file_name, size_bytes, created_at, soft_deleted_at, source, oci_ref, oci_digest, status, status_detail, config_user, config_entrypoint, config_cmd, config_env, config_exposed_ports, default_port, created_by
 `
 
@@ -118,6 +118,8 @@ type CreateOSImageParams struct {
 	ObjectKey   string
 	FileName    string
 	SizeBytes   int64
+	Source      string
+	ConfigUser  string
 }
 
 func (q *Queries) CreateOSImage(ctx context.Context, arg CreateOSImageParams) (Osimage, error) {
@@ -127,6 +129,8 @@ func (q *Queries) CreateOSImage(ctx context.Context, arg CreateOSImageParams) (O
 		arg.ObjectKey,
 		arg.FileName,
 		arg.SizeBytes,
+		arg.Source,
+		arg.ConfigUser,
 	)
 	var i Osimage
 	err := row.Scan(

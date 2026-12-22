@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"log"
@@ -146,6 +147,16 @@ func (h *AdminHandler) GetOSImage(c *echo.Context) error {
 	return c.JSON(http.StatusOK, dto)
 }
 
+// An uploaded qcow2 is a whole disk that boots its own kernel, rather than a
+// rootfs tar for dinit. nix-dummie-vm images log in as dummie.
+const (
+	osImageSourceUpload  = "upload"
+	osImageSourceDisk    = "disk"
+	diskImageDefaultUser = "dummie"
+)
+
+var qcow2Magic = []byte("QFI\xfb")
+
 const (
 	osImagePending  = "pending"
 	osImageBuilding = "building"
@@ -254,12 +265,18 @@ func (h *AdminHandler) createUploadedOSImage(c *echo.Context) error {
 		return err
 	}
 
+	source, user := osImageSourceUpload, ""
+	if bytes.HasPrefix(up.head, qcow2Magic) {
+		source, user = osImageSourceDisk, diskImageDefaultUser
+	}
 	o, err := h.q.CreateOSImage(ctx, db.CreateOSImageParams{
 		Name:        up.name,
 		Description: up.description,
 		ObjectKey:   up.key,
 		FileName:    up.fileName,
 		SizeBytes:   up.size,
+		Source:      source,
+		ConfigUser:  user,
 	})
 	if err != nil {
 		if delErr := h.blobs.Delete(ctx, up.key); delErr != nil {

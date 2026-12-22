@@ -36,8 +36,8 @@ SELECT * FROM osimages
 WHERE id = $1;
 
 -- name: CreateOSImage :one
-INSERT INTO osimages (name, description, object_key, file_name, size_bytes, source, status)
-VALUES ($1, $2, $3, $4, $5, 'upload', 'ready')
+INSERT INTO osimages (name, description, object_key, file_name, size_bytes, source, status, config_user)
+VALUES ($1, $2, $3, $4, $5, sqlc.arg(source), 'ready', sqlc.arg(config_user))
 RETURNING *;
 
 -- name: CreateOCIOSImage :one

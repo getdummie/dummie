@@ -375,6 +375,8 @@ function removeTargetRow(i: number) {
 
 const selectedKernel = computed(() => kernels.value.find(k => k.id === form.kernel_id) ?? null)
 const selectedOSImage = computed(() => osImages.value.find(o => o.id === form.osimage_id) ?? null)
+// A disk image boots its own kernel and runs its own init.
+const diskImage = computed(() => selectedOSImage.value?.source === 'disk')
 
 function pickKernel(id: string) {
   form.kernel_id = id
@@ -656,8 +658,10 @@ function validate(): string | null {
   const memory = gbToMiB(form.memory_gb)
   if (!Number.isInteger(cpus) || cpus < 1) return 'vCPU must be a whole number of at least 1.'
   if (memory === null || memory < 64) return 'Memory must be a number of GB, at least 0.0625 (64 MiB).'
-  if (!form.kernel_id) return 'Choose a kernel.'
+  if (!diskImage.value && !form.kernel_id) return 'Choose a kernel.'
   if (!form.osimage_id) return 'Choose an OS image.'
+  if (diskImage.value && form.init_script.trim()) return 'A disk image runs its own init, so it cannot take an init script.'
+  if (diskImage.value && form.disk_backend === 'fsx') return 'A disk image can only use the host disk.'
   if (String(form.disk_gb).trim() && !gbToMiB(form.disk_gb)) {
     return 'Disk size must be a number of GB greater than 0 — e.g. 5.'
   }
@@ -701,7 +705,7 @@ async function create() {
         public_ports: parsePorts(form.public_ports),
         disk_size: gbToSizeStr(form.disk_gb),
         disk_backend: form.disk_backend,
-        kernel_id: form.kernel_id,
+        kernel_id: diskImage.value ? '' : form.kernel_id,
         osimage_id: form.osimage_id,
         ttl_seconds: Number(form.ttl_seconds),
         targets: targets.value.map(toTargetPayload),
@@ -1151,7 +1155,7 @@ async function confirmDelete() {
                 </p>
               </div>
 
-              <div class="space-y-2">
+              <div v-if="!diskImage" class="space-y-2">
                 <Label for="vm-kernel">Kernel</Label>
                 <Popover v-model:open="kernelOpen">
                   <PopoverTrigger as-child>

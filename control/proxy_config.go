@@ -191,8 +191,9 @@ func writeProxyConsole(b *strings.Builder, auth proxyAuthConfig) {
 
 	b.WriteString("\ndesktop:\n")
 	fmt.Fprintf(b, "  label: %s\n", yamlString(proxyDesktopLabel))
-	fmt.Fprintf(b, "  remote_user: %s\n", yamlString(rdpGuestUser))
-	fmt.Fprintf(b, "  remote_password: %s\n", yamlString(rdpGuestPass))
+	user, pass := rdpGuestCredentials("")
+	fmt.Fprintf(b, "  remote_user: %s\n", yamlString(user))
+	fmt.Fprintf(b, "  remote_password: %s\n", yamlString(pass))
 }
 
 type proxyRoute struct {
@@ -344,8 +345,9 @@ func writeProxyRDP(b *strings.Builder, auth proxyAuthConfig, rows []db.ListProxy
 		fmt.Fprintf(b, "    - vm_name: %s\n", yamlString(r.VMName))
 		fmt.Fprintf(b, "      nt_hash: %s\n", yamlString(rdpNTHash(rdpPassword(auth.secret, vmID, r.RdpNonce))))
 		fmt.Fprintf(b, "      target: %s\n", yamlString(fmt.Sprintf("%s:%d", r.VMIP, proxyGuestRDPPort)))
-		fmt.Fprintf(b, "      remote_user: %s\n", yamlString(rdpGuestUser))
-		fmt.Fprintf(b, "      remote_password: %s\n", yamlString(rdpGuestPass))
+		user, pass := rdpGuestCredentials(r.SessionUser)
+		fmt.Fprintf(b, "      remote_user: %s\n", yamlString(user))
+		fmt.Fprintf(b, "      remote_password: %s\n", yamlString(pass))
 	}
 }
 

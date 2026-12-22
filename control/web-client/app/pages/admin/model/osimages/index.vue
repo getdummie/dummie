@@ -267,7 +267,8 @@ async function confirmPurge() {
         <h1 class="text-2xl font-semibold tracking-tight sm:text-3xl">OS images</h1>
         <p class="mt-2 max-w-2xl text-sm text-muted-foreground">
           Operating system images a guest can be built from — either a container image this server
-          pulls and flattens for you, or a root filesystem tar you upload. Once an entry is built,
+          pulls and flattens for you, or a root filesystem tar or bootable qcow2 disk you upload.
+          Once an entry is built,
           neither its name nor its file can be changed by anyone; only the description and the
           default port can be edited.
         </p>
@@ -302,7 +303,7 @@ async function confirmPurge() {
             <Tabs v-model="source">
               <TabsList class="w-full">
                 <TabsTrigger value="oci" class="font-mono text-xs">Container image</TabsTrigger>
-                <TabsTrigger value="upload" class="font-mono text-xs">Upload tar</TabsTrigger>
+                <TabsTrigger value="upload" class="font-mono text-xs">Upload file</TabsTrigger>
               </TabsList>
               <TabsContent value="oci" class="mt-4 space-y-2">
                 <Label for="oi-ref">Image reference</Label>
@@ -324,7 +325,7 @@ async function confirmPurge() {
                 <Label for="oi-file">Image file</Label>
                 <Input id="oi-file" :key="fileKey" type="file" aria-describedby="oi-file-hint" @change="onFile" />
                 <p id="oi-file-hint" class="text-xs text-muted-foreground">
-                  {{ file ? `${file.name} · ${fmtBytes(file.size)}` : 'Stored in object storage; large uploads take a while.' }}
+                  {{ file ? `${file.name} · ${fmtBytes(file.size)}` : 'A root filesystem tar, or a qcow2 disk that boots its own kernel such as a nix-dummie-vm image; the server tells them apart by content. Large uploads take a while.' }}
                 </p>
               </TabsContent>
             </Tabs>
@@ -399,7 +400,7 @@ async function confirmPurge() {
               class="block max-w-[12rem] truncate font-mono text-xs lg:max-w-[16rem]"
               :title="o.source === 'oci' ? o.oci_ref : o.file_name"
             >
-              {{ o.source === 'oci' ? o.oci_ref : o.file_name }}
+              {{ o.source === 'oci' ? o.oci_ref : o.source === 'disk' ? `disk · ${o.file_name}` : o.file_name }}
             </span>
           </TableCell>
           <TableCell>

@@ -1224,7 +1224,7 @@
                         "type": "integer"
                     },
                     "source": {
-                        "description": "Also os images only: where the rootfs came from. 'oci' carries the\ncontainer reference it was built from, 'upload' the name of the tar.",
+                        "description": "Also os images only: where the rootfs came from. 'oci' carries the\ncontainer reference it was built from, 'upload' the name of the tar, and\n'disk' a qcow2 that boots its own kernel, so a vm from it takes no kernel.",
                         "type": "string"
                     }
                 },
@@ -3419,13 +3419,13 @@
                                     {
                                         "$ref": "#/components/schemas/main.createVMReq",
                                         "summary": "body",
-                                        "description": "kernel_id and osimage_id are required"
+                                        "description": "osimage_id is required; kernel_id too unless the os image's source is 'disk'"
                                     }
                                 ]
                             }
                         }
                     },
-                    "description": "kernel_id and osimage_id are required",
+                    "description": "osimage_id is required; kernel_id too unless the os image's source is 'disk'",
                     "required": true
                 },
                 "responses": {
@@ -3631,7 +3631,7 @@
         },
         "/vms/osimages": {
             "get": {
-                "description": "The root-filesystem catalogue, on the same terms as the kernel one, limited to images that have finished building. The id is what you pass as osimage_id. source says where each one came from: 'oci' carries the container reference in oci_ref, 'upload' the name of the tar in file_name.",
+                "description": "The root-filesystem catalogue, on the same terms as the kernel one, limited to images that have finished building. The id is what you pass as osimage_id. source says where each one came from: 'oci' carries the container reference in oci_ref, 'upload' the name of the tar in file_name, 'disk' a bootable qcow2 (file_name) that needs no kernel_id.",
                 "responses": {
                     "200": {
                         "content": {

@@ -262,11 +262,12 @@ func (h *UserHandler) DesktopToken(c *echo.Context) error {
 	}
 	// The browser client speaks RDP itself and so needs the guest's credentials.
 	// It only ever reaches a guest the token already authorized it for.
+	user, pass := rdpGuestCredentials(vmSessionUser(v))
 	return c.JSON(http.StatusOK, desktopTokenDTO{
 		URL:       h.desktopURL(ctx, v),
 		Token:     token,
-		Username:  rdpGuestUser,
-		Password:  rdpGuestPass,
+		Username:  user,
+		Password:  pass,
 		ExpiresIn: int(proxyTokenTTL.Seconds()),
 	})
 }

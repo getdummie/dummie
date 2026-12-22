@@ -19,6 +19,7 @@ type uploadedBlob struct {
 	fileName    string
 	key         string
 	size        int64
+	head        []byte
 }
 
 func (h *AdminHandler) readUploadedBlob(c *echo.Context, kind string) (*uploadedBlob, error) {
@@ -83,6 +84,7 @@ func (h *AdminHandler) readUploadedBlob(c *echo.Context, kind string) (*uploaded
 			}
 			out.key = key
 			out.size = counted.n
+			out.head = counted.head
 		}
 		part.Close()
 	}
@@ -126,13 +128,21 @@ func readFormField(p *multipart.Part) (string, error) {
 	return string(b), nil
 }
 
+// countingReader also keeps the first bytes, so a caller can tell the file's
+// format by its magic after it has been streamed to object storage.
 type countingReader struct {
-	r io.Reader
-	n int64
+	r    io.Reader
+	n    int64
+	head []byte
 }
+
+const uploadHeadBytes = 8
 
 func (c *countingReader) Read(p []byte) (int, error) {
 	n, err := c.r.Read(p)
+	if keep := min(n, uploadHeadBytes-len(c.head)); keep > 0 {
+		c.head = append(c.head, p[:keep]...)
+	}
 	c.n += int64(n)
 	return n, err
 }

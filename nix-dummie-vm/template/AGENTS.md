@@ -40,8 +40,10 @@ desktop tab cannot log in.
 
 ## Notes
 
-- Network access is restricted; `nix` needs `cache.nixos.org` and `github.com`
-  to be allowed for this VM.
+- Network access is restricted; `nix` needs `cache.nixos.org`,
+  `channels.nixos.org`, `github.com`, `api.github.com`, `codeload.github.com`
+  and `objects.githubusercontent.com` allowed for this VM. A fetch that hangs
+  or fails to resolve usually means one of them is not.
 - `nix flake update` moves nixpkgs forward. Moving `dummie` to a newer release
   means changing the tag in its url in `flake.nix`.
 - If you `git init` this directory, `git add` new files before rebuilding: a flake

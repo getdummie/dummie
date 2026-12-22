@@ -33,3 +33,19 @@ nix build ./nix-dummie-vm#dinit
   `~/.ssh/authorized_keys`.
 - OVMF as firmware. No EFI variables are kept: systemd-boot is installed at the
   removable-media path.
+
+## Running it on dummie
+
+1. Upload `result/nixos.qcow2` under admin → OS images → Upload file. The
+   server recognises a qcow2 by its header and records it as a `disk` image
+   whose user is `dummie`.
+2. Create a VM from it. No kernel is picked, and init scripts and the FSx
+   backend are not available for disk images.
+3. Allow what nix fetches from. A destination group with these covers
+   `nixos-rebuild` and `nix flake update`:
+   - `cache.nixos.org`, `channels.nixos.org`
+   - `github.com`, `api.github.com`, `codeload.github.com`,
+     `objects.githubusercontent.com`
+
+The image is a few GB, so the control server's `KERNEL_MAX_UPLOAD_MIB`
+(default 2048) may need raising.
