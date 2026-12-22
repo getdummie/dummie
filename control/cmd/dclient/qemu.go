@@ -82,7 +82,7 @@ func qemuArgs(data string, v vm, kvm bool) []string {
 		"-no-user-config",
 		"-nodefaults",
 		"-display", "none",
-		"-no-reboot",
+		"-action", "panic=exit-failure",
 		"-machine", machine,
 		"-smp", fmt.Sprintf("%d", v.CPUs),
 		"-m", fmt.Sprintf("%d", v.MemoryMiB),
@@ -108,6 +108,9 @@ func qemuArgs(data string, v vm, kvm bool) []string {
 	if v.Firmware != "" {
 		args = append(args, "-bios", v.Firmware)
 	}
+	if v.Boot == bootDisk {
+		args = append(args, "-fw_cfg", "name="+fwCfgParamsName+",file="+vmPath(data, v.ID, vmFwCfgParams))
+	}
 
 	args = append(args,
 		"-qmp", "unix:"+vmPath(data, v.ID, vmQMPSocket)+",server=on,wait=off",
@@ -132,6 +135,7 @@ func qemuArgs(data string, v vm, kvm bool) []string {
 		)
 	}
 	args = append(args, "-device", device("virtio-rng", mmio))
+	args = append(args, "-device", panicDevice())
 
 	if v.Boot == bootDirect {
 		args = append(args, "-kernel", v.Kernel)
@@ -154,6 +158,15 @@ func machineType(boot bootMode) (machine string, mmio bool) {
 	return "q35", false
 }
 
+// The guest reports a panic here and qemu exits, instead of the guest rebooting
+// into the same crash with panic=1.
+func panicDevice() string {
+	if runtime.GOARCH == "arm64" {
+		return "pvpanic-pci"
+	}
+	return "pvpanic"
+}
+
 func device(base string, mmio bool) string {
 	if mmio {
 		return base + "-device"
@@ -173,7 +186,18 @@ func launchVM(ctx context.Context, data string, v *vm, tap *os.File) (int, error
 		log.Printf("vm %s: /dev/kvm is not reachable by uid %d; falling back to software emulation",
 			v.ID, v.UID)
 	}
-	args := qemuArgs(data, *v, kvm)
+	qv := *v
+	if qv.Boot == bootDisk {
+		if qv.Firmware == "" {
+			if qv.Firmware, err = defaultFirmware(); err != nil {
+				return 0, err
+			}
+		}
+		if err := writeFwCfgParams(data, qv); err != nil {
+			return 0, fmt.Errorf("could not write the guest's fw_cfg parameters: %w", err)
+		}
+	}
+	args := qemuArgs(data, qv, kvm)
 
 	cgFD := -1
 	if v.Cgroup != "" {

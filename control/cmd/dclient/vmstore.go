@@ -63,6 +63,10 @@ type vm struct {
 
 	Firmware string `json:"firmware,omitempty"`
 
+	// GuestParams is what a disk-booted guest reads over fw_cfg, less the dpipe
+	// key, which is added at each start from the host it starts on.
+	GuestParams string `json:"guest_params,omitempty"`
+
 	// GuestInit is set when the rootfs carries /sbin/dinit, so the cmdline can
 	// boot it and hand it the address.
 	GuestInit bool `json:"guest_init,omitempty"`

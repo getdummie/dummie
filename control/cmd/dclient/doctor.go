@@ -51,6 +51,7 @@ var checks = []check{
 	{"configured data_dir exists", checkConfiguredDataDir},
 	{"qemu is installed", checkQEMU},
 	{"qemu-img is installed", checkQEMUImg},
+	{"uefi firmware for disk boot", checkFirmware},
 	{"fsx volumes can be mounted", checkNFSClient},
 	{"hardware virtualisation is usable", checkKVM},
 	{"cgroup v2 is available", checkCgroup2},
@@ -152,6 +153,14 @@ func checkQEMUImg() (result, string) {
 		return fail, "qemu-img is not on PATH; install qemu-utils on debian, qemu-img on arch (per-vm disk overlays need it)"
 	}
 	return pass, path
+}
+
+func checkFirmware() (result, string) {
+	p, err := defaultFirmware()
+	if err != nil {
+		return warn, err.Error() + "; only disk-booted vms such as nixos need it"
+	}
+	return pass, p
 }
 
 func checkNFSClient() (result, string) {

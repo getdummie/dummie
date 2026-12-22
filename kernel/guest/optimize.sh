@@ -156,3 +156,8 @@ scripts/config --enable  CONFIG_NET_CLS_U32
 scripts/config --enable  CONFIG_NET_ACT_MIRRED
 scripts/config --enable  CONFIG_IKCONFIG       # exposes the running config at /proc/config.gz
 scripts/config --enable  CONFIG_IKCONFIG_PROC
+
+# pvpanic: a panic makes qemu exit (-action panic=exit-failure) instead of rebooting into it
+scripts/config --enable  CONFIG_PVPANIC
+scripts/config --enable  CONFIG_PVPANIC_MMIO   # the isa device, found over acpi as QEMU0001
+scripts/config --enable  CONFIG_PVPANIC_PCI

@@ -113,6 +113,9 @@ func createVM(ctx context.Context, data string, req createRequest, logf func(str
 		}
 		v.Append = withHostname(v.Append, name)
 	}
+	if boot == bootDisk {
+		v.GuestParams = withGitIdentity("", req.Git)
+	}
 
 	if req.FSx != nil && !fromTar {
 		return vm{}, errors.New("an fsx disk is built from a rootfs tar; use --rootfs-tar")
