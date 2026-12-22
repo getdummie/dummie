@@ -124,6 +124,10 @@ scripts/config --enable  CONFIG_NFT_NAT         # the missing nat chain type —
 scripts/config --enable  CONFIG_NFT_MASQ
 scripts/config --enable  CONFIG_NFT_REDIR
 scripts/config --enable  CONFIG_NFT_CT          # docker rules match conntrack state
+scripts/config --enable  CONFIG_NFT_FIB_IPV4
+scripts/config --enable  CONFIG_NFT_FIB_IPV6
+scripts/config --enable  CONFIG_NFT_FIB_INET    # netavark matches published ports with fib
+scripts/config --enable  CONFIG_NFT_REJECT
 scripts/config --enable  CONFIG_BPF
 scripts/config --enable  CONFIG_BPF_SYSCALL
 scripts/config --enable  CONFIG_CGROUP_BPF      # the one that fixes BPF_CGROUP_DEVICE
