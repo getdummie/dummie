@@ -183,6 +183,25 @@ be a static ELF for the VM's architecture, and it is renamed into place so a
 boot never sees half a file. The agent picks it up on the next tab; pid 1 on the
 next boot.
 
+On NixOS (`/etc/NIXOS` exists) it refuses: `/sbin/dinit` comes from the
+`dummie` flake input, so bump that and rebuild instead.
+
+## Disk-booted guests — `dinit setup`
+
+A VM that boots its own disk (NixOS, see `nix-dummie-vm/`) has a real init and
+gets its address over DHCP, so dinit is not pid 1. dclient passes the same
+`key=value` line as the kernel command line through
+`-fw_cfg name=opt/dummie/params`, and a boot unit runs
+`dinit setup --user <name>`, which reads
+`/sys/firmware/qemu_fw_cfg/by_name/opt/dummie/params/raw` and:
+
+- writes `dclient.authkey=` (percent-encoded, may repeat) into a marked block in
+  `~/.ssh/authorized_keys` of the user and of root on every boot, since the key
+  changes when the VM moves host. Lines outside the block are kept.
+- applies the git identity once, exactly as on a microvm.
+
+With no fw_cfg file it does nothing and succeeds.
+
 ## Building
 
 ```

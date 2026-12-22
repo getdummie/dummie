@@ -48,6 +48,7 @@ const (
 	paramHostname = "systemd.hostname"
 	paramGitName  = "dclient.git.name"
 	paramGitEmail = "dclient.git.email"
+	paramAuthKey  = "dclient.authkey"
 )
 
 var pendingScript bool
@@ -135,6 +136,7 @@ func mount(specs []mountSpec) {
 type params struct {
 	ip, gateway, dns, hostname string
 	gitName, gitEmail          string
+	authKeys                   []string
 }
 
 func readParams(path string) params {
@@ -158,6 +160,17 @@ func readParams(path string) params {
 			p.dns = v
 		case paramHostname:
 			p.hostname = v
+		case paramAuthKey:
+			dec, err := url.PathUnescape(v)
+			if err == nil {
+				var keys []string
+				if keys, err = parseAuthKeys(dec); err == nil {
+					p.authKeys = append(p.authKeys, keys...)
+				}
+			}
+			if err != nil {
+				log.Printf("ignoring %s: %v", k, err)
+			}
 		case paramGitName, paramGitEmail:
 			dec, err := url.PathUnescape(v)
 			if err != nil {

@@ -34,6 +34,7 @@ const (
 	assetURL    = "https://github.com/" + repo + "/releases/download/v%s/%s"
 	timeout     = 2 * time.Minute
 	maxDownload = 128 << 20
+	nixosMarker = "/etc/NIXOS"
 )
 
 var versionRe = regexp.MustCompile(`^\d+\.\d+\.\d+$`)
@@ -52,6 +53,11 @@ func Run(current string, args []string) int {
 	if *source != "" && *version != "" {
 		fmt.Fprintln(os.Stderr, "dinit upgrade: --source and --version are exclusive")
 		return 2
+	}
+
+	if _, err := os.Stat(nixosMarker); err == nil {
+		fmt.Fprintln(os.Stderr, "dinit upgrade: on NixOS dinit comes from the dummie flake input; bump it in ~/nixos/flake.nix and rebuild")
+		return 1
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)

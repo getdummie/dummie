@@ -3,6 +3,7 @@ package dinit
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -17,7 +18,7 @@ func TestReadParams(t *testing.T) {
 
 	got := readParams(p)
 	want := params{ip: "10.64.0.7", gateway: "10.64.0.1", dns: "10.64.0.2", hostname: "build"}
-	if got != want {
+	if !reflect.DeepEqual(got, want) {
 		t.Errorf("readParams = %+v, want %+v", got, want)
 	}
 }
@@ -27,7 +28,7 @@ func TestReadParamsWithoutAnAddress(t *testing.T) {
 	if err := os.WriteFile(p, []byte("console=ttyS0 root=/dev/vda rw\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if got := readParams(p); got != (params{}) {
+	if got := readParams(p); !reflect.DeepEqual(got, params{}) {
 		t.Errorf("a cmdline with no dclient params yielded %+v", got)
 	}
 }

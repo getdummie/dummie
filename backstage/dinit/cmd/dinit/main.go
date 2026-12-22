@@ -21,7 +21,8 @@ const usage = `usage:
   dinit agent attach [--tld <tld>]
   dinit agent serve
   dinit agent browser-mcp [--sock <path>]
-  dinit init-script`
+  dinit init-script
+  dinit setup --user <name> [--params <path>]`
 
 func main() {
 	if len(os.Args) > 1 {
@@ -33,6 +34,8 @@ func main() {
 			os.Exit(upgrade.Run(version, os.Args[2:]))
 		case "agent":
 			os.Exit(runAgent(os.Args[2:]))
+		case "setup":
+			os.Exit(dinit.RunSetup(os.Args[2:]))
 		case "init-script":
 			os.Exit(dinit.RunInitScript())
 		case "-h", "--help", "help":
