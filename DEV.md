@@ -4,8 +4,11 @@
 ## Compile a kernel
 
 ```sh
-just kernel-setup v7.1.4
-just kernel-build v7.1.4
+just kernel-setup guest v7.4
+just kernel-build guest v7.4
+
+just kernel-setup host v7.4
+just kernel-build host v7.4
 ```
 
 ## Build a base debian image
@@ -294,7 +297,7 @@ ssh -p 2222 ubuntu@10.68.0.11
 sudo systemctl restart dclient
 ```
 
-- in domains set fakeedge as the edge for domain dum.bureaucat.org
+- in domains set `fakeedge` as the edge for domain dum.bureaucat.org
 
 - Delete qemu-host-1 from control
 
