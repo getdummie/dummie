@@ -62,6 +62,7 @@ in
   boot.kernelModules = [
     "qemu_fw_cfg"
     "pvpanic"
+    "pvpanic_mmio"
     "pvpanic_pci"
   ];
   boot.growPartition = true;
