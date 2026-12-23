@@ -126,7 +126,7 @@ func hostMoveBlocker(vm db.Vm, offline bool) string {
 		return "this vm is already changing host"
 	case vm.VMID == "":
 		return "this vm is not on a host yet"
-	case !vm.KernelID.Valid:
+	case !vm.KernelID.Valid && vm.Boot != "disk":
 		return "this vm's kernel is not from the catalogue, so another host cannot fetch it"
 	case !offline && vm.Status != "stopped":
 		return "stop the vm before changing its host"
@@ -281,15 +281,18 @@ func handleVMHostMove(ctx context.Context, r *taskRunner, t db.ScheduledTask) ta
 		return r.switchHost(ctx, vm, disk, p, from, to, got, fence, retryOrFail, failWith)
 	}
 
-	kernel, err := r.q.GetKernel(ctx, vm.KernelID)
-	if err != nil {
-		return retryOrFail("could not read the vm's kernel: %v", err)
-	}
-	if r.blobs == nil {
-		return failWith("%v", errNoBlobStore)
-	}
-	if rec.Kernel, err = r.blobs.PresignGet(ctx, kernel.ObjectKey, kernel.FileName); err != nil {
-		return retryOrFail("could not prepare the kernel download: %v", err)
+	// A disk-boot vm's kernel is on its own disk.
+	if rec.Boot != "disk" {
+		kernel, err := r.q.GetKernel(ctx, vm.KernelID)
+		if err != nil {
+			return retryOrFail("could not read the vm's kernel: %v", err)
+		}
+		if r.blobs == nil {
+			return failWith("%v", errNoBlobStore)
+		}
+		if rec.Kernel, err = r.blobs.PresignGet(ctx, kernel.ObjectKey, kernel.FileName); err != nil {
+			return retryOrFail("could not prepare the kernel download: %v", err)
+		}
 	}
 	rec.ID = p.ToVMID
 

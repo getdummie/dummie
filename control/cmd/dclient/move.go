@@ -59,8 +59,8 @@ func bootRecord(v vm) (*proto.VMRecord, error) {
 	if v.FSx == nil {
 		return nil, fmt.Errorf("the disk of %s is on this host, not on fsx", v.Name)
 	}
-	if v.Boot != bootDirect || v.Initrd != "" {
-		return nil, fmt.Errorf("only a %s-boot vm with no initrd can change host", bootDirect)
+	if v.Boot == bootDirect && v.Initrd != "" {
+		return nil, fmt.Errorf("a %s-boot vm with an initrd cannot change host", bootDirect)
 	}
 	rec := &proto.VMRecord{
 		ID:        v.ID,
@@ -73,6 +73,8 @@ func bootRecord(v vm) (*proto.VMRecord, error) {
 		GuestInit: v.GuestInit,
 		DiskBytes: v.DiskBytes,
 		FSx:       v.FSx,
+
+		GuestParams: v.GuestParams,
 	}
 	if v.Net != nil {
 		rec.Network = true
@@ -98,8 +100,12 @@ func attachVM(ctx context.Context, data string, rec proto.VMRecord) (vm, error) 
 		}
 		return vm{}, fmt.Errorf("vm id %s is already taken on this host", rec.ID)
 	}
-	if bootMode(rec.Boot) != bootDirect || rec.Kernel == "" {
-		return vm{}, fmt.Errorf("only a %s-boot vm with a kernel can be attached", bootDirect)
+	boot := bootMode(rec.Boot)
+	switch {
+	case boot == bootDisk:
+	case boot == bootDirect && rec.Kernel != "":
+	default:
+		return vm{}, fmt.Errorf("only a %s-boot vm with a kernel, or a %s-boot vm, can be attached", bootDirect, bootDisk)
 	}
 	if rec.CPUs < 1 || rec.MemoryMiB < 64 {
 		return vm{}, errors.New("a vm needs at least 1 cpu and 64 MiB of memory")
@@ -109,7 +115,7 @@ func attachVM(ctx context.Context, data string, rec proto.VMRecord) (vm, error) 
 		ID:        rec.ID,
 		Name:      rec.Name,
 		CreatedAt: rec.CreatedAt,
-		Boot:      bootDirect,
+		Boot:      boot,
 		CPUs:      rec.CPUs,
 		MemoryMiB: rec.MemoryMiB,
 		Append:    rec.Append,
@@ -117,10 +123,14 @@ func attachVM(ctx context.Context, data string, rec proto.VMRecord) (vm, error) 
 		Disk:      fsxDiskPath(data, rec.ID),
 		FSx:       rec.FSx,
 		DiskBytes: rec.DiskBytes,
+
+		GuestParams: rec.GuestParams,
 	}
 	var err error
-	if v.Kernel, err = (artifact{ref: rec.Kernel}).resolve(ctx, imagesDir(data)); err != nil {
-		return vm{}, err
+	if boot == bootDirect {
+		if v.Kernel, err = (artifact{ref: rec.Kernel}).resolve(ctx, imagesDir(data)); err != nil {
+			return vm{}, err
+		}
 	}
 	if os.Geteuid() == 0 {
 		if v.UID, err = allocateUID(data); err != nil {

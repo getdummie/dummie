@@ -176,6 +176,9 @@ type VMRecord struct {
 	DiskBytes int64     `json:"disk_bytes,omitempty"`
 	FSx       *FSxDisk  `json:"fsx,omitempty"`
 
+	// GuestParams is a disk-boot vm's fw_cfg line, less the host's own key.
+	GuestParams string `json:"guest_params,omitempty"`
+
 	Network   bool     `json:"network,omitempty"`
 	IP        string   `json:"ip,omitempty"`
 	Egress    []string `json:"egress,omitempty"`
