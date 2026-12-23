@@ -185,6 +185,9 @@ in
   services.avahi.enable = false;
   services.geoclue2.enable = false;
   hardware.bluetooth.enable = false;
+  # The VM has no GPU: mutter renders surfaceless through mesa's llvmpipe, which
+  # NixOS only provides via /run/opengl-driver (libgl1-mesa-dri in the Dockerfile).
+  hardware.graphics.enable = true;
   systemd.services.gnome-remote-desktop.enable = false;
 
   services.pulseaudio.enable = false;
@@ -228,7 +231,7 @@ in
       BusName = "org.gnome.Mutter.RemoteDesktop";
       ExecStart = inLoginShell "${pkgs.gnome-shell}/bin/gnome-shell --headless";
       Restart = "on-failure";
-      RestartSec = 2;
+      RestartSec = 10;
     };
   };
 
