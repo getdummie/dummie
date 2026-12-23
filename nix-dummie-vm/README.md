@@ -47,6 +47,7 @@ nix build ./nix-dummie-vm#dinit
    - `cache.nixos.org`, `channels.nixos.org`
    - `github.com`, `api.github.com`, `codeload.github.com`,
      `objects.githubusercontent.com`
+   - `proxy.golang.org`, since dinit is built from source during a rebuild
 
 The image is a few GB, so the control server's `KERNEL_MAX_UPLOAD_MIB`
 (default 2048) may need raising.
