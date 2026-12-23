@@ -3,7 +3,7 @@
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
-    dummie.url = "github:getdummie/dummie/v@version@?dir=nix-dummie-vm";
+    dummie.url = "github:getdummie/dummie/main?dir=nix-dummie-vm";
     dummie.inputs.nixpkgs.follows = "nixpkgs";
   };
 

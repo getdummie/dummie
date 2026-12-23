@@ -45,7 +45,9 @@ desktop tab cannot log in.
   `objects.githubusercontent.com` and `proxy.golang.org` (dinit's Go modules)
   allowed for this VM. A fetch that hangs or fails to resolve usually means
   one of them is not.
-- `nix flake update` moves nixpkgs forward. Moving `dummie` to a newer release
-  means changing the tag in its url in `flake.nix`.
+- `dummie` follows the `main` branch; `flake.lock` pins the commit it was at
+  on the first rebuild. `nix flake update nixpkgs` moves only nixpkgs,
+  `nix flake update dummie` takes the latest module, and plain
+  `nix flake update` moves both.
 - If you `git init` this directory, `git add` new files before rebuilding: a flake
   in a git repository only sees tracked files.

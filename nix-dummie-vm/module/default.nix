@@ -38,7 +38,7 @@ let
     mkdir -p $out
     cp ${../template/configuration.nix} $out/configuration.nix
     cp ${../template/AGENTS.md} $out/AGENTS.md
-    substitute ${../template/flake.nix} $out/flake.nix --subst-var-by version ${version} --subst-var-by system ${pkgs.stdenv.hostPlatform.system}
+    substitute ${../template/flake.nix} $out/flake.nix --subst-var-by system ${pkgs.stdenv.hostPlatform.system}
     ${lib.optionalString (nixpkgsLock != { }) "cp ${pkgs.writeText "flake.lock" lockFile} $out/flake.lock"}
   '';
 
