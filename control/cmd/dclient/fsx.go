@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"os"
@@ -22,7 +24,10 @@ const (
 	fsxMountOptions = "nfsvers=4.1,hard,nconnect=16,timeo=600,retrans=2"
 )
 
-var rootfsCacheName = regexp.MustCompile(`^[0-9a-f]{32}-rootfs\.ext4$`)
+var (
+	rootfsCacheName = regexp.MustCompile(`^[0-9a-f]{32}-rootfs\.ext4$`)
+	diskCacheName   = regexp.MustCompile(`^[0-9a-f]{32}-disk\.qcow2$`)
+)
 
 func fsxMountPoint(data string, v vm) string { return vmPath(data, v.ID, vmFSxMount) }
 
@@ -93,6 +98,9 @@ func removeVMDir(ctx context.Context, data string, v vm) error {
 }
 
 func prepareRootfs(ctx context.Context, data string, req proto.VMSpec, logf func(string, ...any)) (proto.PreparedRootfs, error) {
+	if bootMode(req.Boot) == bootDisk {
+		return prepareDiskImage(ctx, data, req, logf)
+	}
 	if req.RootfsTar == "" {
 		return proto.PreparedRootfs{}, errors.New("an fsx disk is built from a rootfs tar, and this spec has none")
 	}
@@ -111,11 +119,48 @@ func prepareRootfs(ctx context.Context, data string, req proto.VMSpec, logf func
 	return proto.PreparedRootfs{Name: filepath.Base(path), SizeBytes: info.Size()}, nil
 }
 
-// seedFSx writes a cached rootfs into a fresh volume as its disk.raw, sparse,
-// so the volume can be snapshotted and cloned for every vm built from it.
+// prepareDiskImage caches a bootable qcow2 under a name the seed step accepts, so a
+// disk image goes through the same golden volume and clones a rootfs does.
+func prepareDiskImage(ctx context.Context, data string, req proto.VMSpec, logf func(string, ...any)) (proto.PreparedRootfs, error) {
+	if req.Disk == "" {
+		return proto.PreparedRootfs{}, errors.New("a disk-boot fsx vm is seeded from its disk image, and this spec has none")
+	}
+	cache := imagesDir(data)
+	logf("fetching the disk image")
+	src, err := artifact{req.Disk, req.DiskSHA}.resolve(ctx, cache)
+	if err != nil {
+		return proto.PreparedRootfs{}, err
+	}
+	info, err := imageInfo(ctx, src)
+	if err != nil {
+		return proto.PreparedRootfs{}, err
+	}
+	if info.Format != "qcow2" || info.VirtualSize <= 0 {
+		return proto.PreparedRootfs{}, fmt.Errorf("%s is %q, not a qcow2 disk", filepath.Base(src), info.Format)
+	}
+	sum := sha256.Sum256([]byte(src))
+	name := hex.EncodeToString(sum[:])[:32] + "-disk.qcow2"
+	dst := filepath.Join(cache, name)
+	if _, err := os.Lstat(dst); os.IsNotExist(err) {
+		if err := os.Link(src, dst); err != nil {
+			return proto.PreparedRootfs{}, err
+		}
+	} else if err != nil {
+		return proto.PreparedRootfs{}, err
+	}
+	return proto.PreparedRootfs{Name: name, SizeBytes: info.VirtualSize}, nil
+}
+
+// seedFSx writes a cached rootfs or disk image into a fresh volume as its
+// disk.raw, sparse, so the volume can be snapshotted and cloned for every vm.
 func seedFSx(ctx context.Context, data string, seed proto.DiskSeed) error {
-	if !rootfsCacheName.MatchString(seed.Rootfs) {
-		return fmt.Errorf("%q is not the name of a built rootfs", seed.Rootfs)
+	format := "raw"
+	switch {
+	case rootfsCacheName.MatchString(seed.Rootfs):
+	case diskCacheName.MatchString(seed.Rootfs):
+		format = "qcow2"
+	default:
+		return fmt.Errorf("%q is not the name of a built rootfs or a cached disk image", seed.Rootfs)
 	}
 	src := filepath.Join(imagesDir(data), seed.Rootfs)
 	if _, err := os.Stat(src); err != nil {
@@ -130,7 +175,7 @@ func seedFSx(ctx context.Context, data string, seed proto.DiskSeed) error {
 	if err := mountFSx(ctx, seed.FSx, target); err != nil {
 		return err
 	}
-	if err := writeRawDisk(ctx, src, "raw", target); err != nil {
+	if err := writeRawDisk(ctx, src, format, target); err != nil {
 		_ = unmountFSx(context.WithoutCancel(ctx), target)
 		return err
 	}

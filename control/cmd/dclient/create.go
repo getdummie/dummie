@@ -117,8 +117,8 @@ func createVM(ctx context.Context, data string, req createRequest, logf func(str
 		v.GuestParams = withGitIdentity("", req.Git)
 	}
 
-	if req.FSx != nil && !fromTar {
-		return vm{}, errors.New("an fsx disk is built from a rootfs tar; use --rootfs-tar")
+	if req.FSx != nil && !fromTar && boot != bootDisk {
+		return vm{}, errors.New("an fsx disk is built from a rootfs tar or a disk image; use --rootfs-tar or --boot disk")
 	}
 
 	cache := imagesDir(data)

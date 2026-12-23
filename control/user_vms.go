@@ -588,12 +588,11 @@ func (h *UserHandler) CreateVM(c *echo.Context) error {
 	if req.MemoryMiB < 64 {
 		return echo.NewHTTPError(http.StatusBadRequest, "memory_mib must be at least 64")
 	}
-	if req.KernelID == "" {
-		return echo.NewHTTPError(http.StatusBadRequest, "a kernel is required")
-	}
-	pgKernelID, err := parseUUID(req.KernelID)
-	if err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, "invalid kernel id")
+	var pgKernelID pgtype.UUID
+	if req.KernelID != "" {
+		if pgKernelID, err = parseUUID(req.KernelID); err != nil {
+			return echo.NewHTTPError(http.StatusBadRequest, "invalid kernel id")
+		}
 	}
 	if req.OSImageID == "" {
 		return echo.NewHTTPError(http.StatusBadRequest, "an os image is required")
@@ -716,9 +715,6 @@ func (h *UserHandler) CreateVM(c *echo.Context) error {
 		pgKernelID = pgtype.UUID{}
 		if req.InitScript != "" {
 			return echo.NewHTTPError(http.StatusBadRequest, "an init script needs an image booted by dinit; a disk image runs its own init")
-		}
-		if backend == diskBackendFSx {
-			return echo.NewHTTPError(http.StatusBadRequest, "a disk image can only use the local disk backend")
 		}
 	} else {
 		if !pgKernelID.Valid {

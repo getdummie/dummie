@@ -661,7 +661,6 @@ function validate(): string | null {
   if (!diskImage.value && !form.kernel_id) return 'Choose a kernel.'
   if (!form.osimage_id) return 'Choose an OS image.'
   if (diskImage.value && form.init_script.trim()) return 'A disk image runs its own init, so it cannot take an init script.'
-  if (diskImage.value && form.disk_backend === 'fsx') return 'A disk image can only use the host disk.'
   if (String(form.disk_gb).trim() && !gbToMiB(form.disk_gb)) {
     return 'Disk size must be a number of GB greater than 0 — e.g. 5.'
   }

@@ -32,7 +32,7 @@ const (
 	taskFSxGCEvery = 10 * time.Minute
 )
 
-var fsxRootfsName = regexp.MustCompile(`^[0-9a-f]{32}-rootfs\.ext4$`)
+var fsxRootfsName = regexp.MustCompile(`^[0-9a-f]{32}-(rootfs\.ext4|disk\.qcow2)$`)
 
 // handleVMDiskFSx gives a pending fsx vm its volume and then hands the create to
 // its host. Every step is resumable, so a retry picks up where the last one died.
@@ -80,8 +80,14 @@ func handleVMDiskFSx(ctx context.Context, r *taskRunner, t db.ScheduledTask) tas
 		if err != nil {
 			return retryOrFail("could not read the os image: %v", err)
 		}
-		if spec.RootfsTar, err = r.blobs.PresignGet(ctx, osImage.ObjectKey, osImage.FileName); err != nil {
+		url, err := r.blobs.PresignGet(ctx, osImage.ObjectKey, osImage.FileName)
+		if err != nil {
 			return retryOrFail("could not prepare the os image download: %v", err)
+		}
+		if spec.Boot == "disk" {
+			spec.Disk = url
+		} else {
+			spec.RootfsTar = url
 		}
 	}
 	clientID := uuid.UUID(vm.ClientID.Bytes).String()
